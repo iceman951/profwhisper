@@ -61,7 +61,7 @@
       <div class="file-meta">
         <strong class="file-name">{file.name}</strong>
         <span class="file-size">
-          {formatBytes(file.size)}{#if Number.isFinite(duration)} · ยาว {formatDuration(duration)}{/if}
+          {Number.isFinite(duration) ? `${formatBytes(file.size)} · ยาว ${formatDuration(duration)}` : formatBytes(file.size)}
         </span>
       </div>
     </div>
