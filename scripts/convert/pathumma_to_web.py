@@ -22,7 +22,7 @@ import onnx
 import onnxruntime as ort
 import soundfile as sf
 import torch
-from huggingface_hub import snapshot_download
+from huggingface_hub import HfApi, hf_hub_download, snapshot_download
 from onnxruntime.quantization.matmul_nbits_quantizer import MatMulNBitsQuantizer
 
 torch.set_grad_enabled(False)
@@ -201,7 +201,14 @@ def main() -> None:
         if f.is_file():
             shutil.copy(f, out / ("SOURCE_README.md" if f.name == "README.md" else f.name))
 
-    m = nemo_asr.models.ASRModel.from_pretrained(args.model, map_location="cpu")
+    # from_pretrained() only finds "<repo name>.nemo"; this repo names its checkpoint differently.
+    files = HfApi().list_repo_files(args.model)
+    print("repo files:", files)
+    nemo = [f for f in files if f.endswith(".nemo")]
+    if nemo:
+        m = nemo_asr.models.ASRModel.restore_from(hf_hub_download(args.model, nemo[0]), map_location="cpu")
+    else:
+        m = nemo_asr.models.ASRModel.from_pretrained(args.model, map_location="cpu")
     m.eval()
     m.preprocessor.featurizer.dither = 0.0
     m.preprocessor.featurizer.pad_to = 0

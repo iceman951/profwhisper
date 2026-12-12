@@ -126,7 +126,7 @@ export const STT_MODELS: SttModel[] = [
     id: `${HF_OWNER}/OpenThai2.1-ASR-Offline-ONNX`,
     name: 'OpenThai2.1 ASR',
     description: 'Whisper large-v3-turbo ที่ฝึกภาษาไทยเพิ่ม (809M) แม่นที่สุด แต่ไฟล์ใหญ่ ควรใช้กับ WebGPU',
-    sizeMB: { wasm: 760, webgpu: 760 },
+    sizeMB: { wasm: 800, webgpu: 800 },
     dtype: { wasm: Q4, webgpu: Q4 },
     recommended: true,
     credit: {
