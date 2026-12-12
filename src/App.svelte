@@ -16,8 +16,8 @@
         <span class="brand-name">ProfWhisper</span>
       </a>
 
+      <!-- The potato sits last, so its place doesn't depend on the engine label (it stays under the pointer in both looks). -->
       <div class="topbar-actions">
-        <PotatoSwitch />
         {#if backend}
         <span
           class="pill engine"
@@ -29,6 +29,7 @@
           <span>{backend === 'webgpu' ? 'WebGPU' : 'CPU (WASM)'}</span>
         </span>
         {/if}
+        <PotatoSwitch />
       </div>
     </nav>
   </header>
@@ -135,10 +136,9 @@
   }
 
   /* Potato mode: a blue taskbar (no see-through blur): the name on a green button that runs into the left edge, the
-     switch and engine in a lighter tray that runs into the right edge. The items sit about where they are in the normal
-     look, so the switch doesn't jump away from the pointer when it's pressed. */
+     engine and potato in a lighter tray that runs into the right edge. Same height and padding as the normal bar, so
+     the potato is at exactly the same spot in both looks and stays under the pointer when it's pressed. */
   :global(html.potato) .topbar {
-    height: 40px;
     overflow: hidden;
     background: linear-gradient(180deg, #3c86f0 0%, #2560d8 9%, #2156d2 50%, #235bd8 86%, #1940a6 100%);
   }
@@ -163,8 +163,8 @@
   }
 
   :global(html.potato) .brand {
-    padding: 0 22px 0 4px;
-    border-radius: 0 14px 14px 0;
+    padding: 0 24px 0 4px;
+    border-radius: 0 22px 22px 0;
     background: linear-gradient(180deg, #5cb557 0%, #3d9a39 12%, #368f33 50%, #2f882c 85%, #1f6c1d 100%);
     color: #ffffff;
   }
@@ -193,7 +193,7 @@
   :global(html.potato) .engine {
     height: auto;
     min-height: 0;
-    padding: 0 15px 0 4px;
+    padding: 0 4px;
     border: 0;
     background: transparent;
     color: #ffffff;

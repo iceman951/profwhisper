@@ -42,7 +42,7 @@
         ])
       }
 
-      // The circle is centred on the potato that was pressed (the switch sits in about the same place in both looks).
+      // The circle is centred on the potato that was pressed (it sits at the same spot in both looks).
       const [x, y] = centerOf(button)
       root.classList.toggle('potato-leaving', !on)
       const transition = document.startViewTransition(() => flushSync(flip))
@@ -158,8 +158,8 @@
   :global(html.potato) .potato-switch,
   :global(html.potato) .potato-switch:hover:not(:disabled),
   :global(html.potato) .potato-switch:active:not(:disabled) {
-    width: 32px;
-    height: 32px;
+    width: 36px;
+    height: 36px;
     align-self: center;
     padding: 0;
     border: 1px solid transparent;
