@@ -1,6 +1,6 @@
 /**
- * Runtime for RNN-Transducer models exported by scripts/convert/pathumma_to_web.py (Pathumma ASR):
- * three ONNX graphs (encoder, decoder, joiner) and greedy decoding here.
+ * Runtime for transducer models (RNN-T and TDT) exported by scripts/convert/nemo_to_web.py (Pathumma, Pruksa,
+ * OpenThai Edge ...): three ONNX graphs (encoder, decoder, joiner) and greedy decoding here.
  *
  * Only erasable TypeScript, so CI runs this exact file with `node --experimental-strip-types` on onnxruntime-node.
  */
@@ -17,6 +17,8 @@ export interface RnntVocab {
   predHidden: number
   /** Most tokens emitted on one encoder frame. */
   maxSymbols: number
+  /** TDT only: frames to skip for each duration logit (the joiner's last `durations.length` outputs). */
+  durations?: number[]
 }
 
 export interface RnntSessions {
@@ -74,18 +76,40 @@ export async function decodeWindow(
   let c: unknown = new ort.Tensor('float32', zeros.slice(), stateDims)
   let pred: Record<string, Out> = await step(vocab.blank, h, c)
   const tokens: { id: number; frame: number }[] = []
+  const durations = vocab.durations ?? []
+  const D = durations.length
 
-  for (let t = 0; t < frames; t++) {
-    const encT = new ort.Tensor('float32', encData.subarray(t * J, (t + 1) * J), [1, J])
-    for (let n = 0; n < vocab.maxSymbols; n++) {
+  // RNN-T is the TDT loop with "skip 0 frames after a token, 1 after blank".
+  let t = 0
+  while (t < frames) {
+    let symbols = 0
+    let again = true
+    while (again && symbols < vocab.maxSymbols && t < frames) {
+      const encT = new ort.Tensor('float32', encData.subarray(t * J, (t + 1) * J), [1, J])
       const { logits } = await s.joiner.run({ enc: encT, dec: pred.dec })
-      const k = argmax(logits.data as Float32Array)
-      if (k === vocab.blank) break
-      tokens.push({ id: k, frame: t })
-      h = pred.h_out
-      c = pred.c_out
-      pred = await step(k, h, c)
+      const l = logits.data as Float32Array
+      let k: number
+      let skip: number
+      if (D) {
+        k = argmax(l.subarray(0, l.length - D))
+        skip = durations[argmax(l.subarray(l.length - D))]
+      } else {
+        k = argmax(l)
+        skip = k === vocab.blank ? 1 : 0
+      }
+      if (k !== vocab.blank) {
+        tokens.push({ id: k, frame: t })
+        h = pred.h_out
+        c = pred.c_out
+        pred = await step(k, h, c)
+      } else if (skip === 0) {
+        skip = 1
+      }
+      symbols++
+      t += skip
+      again = skip === 0
     }
+    if (again && symbols >= vocab.maxSymbols) t++
   }
   return tokens
 }

@@ -1,32 +1,30 @@
-# Export Pathumma ASR (NeMo FastConformer RNN-T) to ONNX for the browser, check it against NeMo, test the app's RNN-T
-# engine on the result, and upload to the Hub (HF_TOKEN secret).
-name: Convert Pathumma ASR for the web
+# Export a NeMo FastConformer transducer (RNN-T / TDT: Pathumma, Pruksa, OpenThai Edge ...) to ONNX for the browser,
+# check it against NeMo, test the app's transducer engine on the result, and upload to the Hub (HF_TOKEN secret).
+name: Convert NeMo transducer for the web
 
 on:
   workflow_dispatch:
     inputs:
       source_model:
-        description: Hugging Face model id (NeMo RNN-T)
-        default: nectec/Pathumma-asr-streaming-th-0.6b
+        description: Hugging Face model id (NeMo RNN-T / TDT)
+        default: nectec/Pathumma-asr-rnnt-0.6b
         required: true
+      nemo_file:
+        description: .nemo file inside the repo (empty = the first one)
+        default: ''
+        required: false
       att_context:
         description: Encoder attention context "left,right" (auto = most right context)
         default: auto
       target_repo:
         description: Hugging Face repo to upload to. Leave empty to only convert and test.
         required: false
-  pull_request:
-    paths:
-      - scripts/convert/pathumma_*.py
-      - scripts/convert/test_rnnt.mts
-      - src/features/speech-to-text/engines/rnnt.ts
-      - .github/workflows/convert-pathumma.yml
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ inputs.source_model }}
   cancel-in-progress: true
 
 jobs:
@@ -34,7 +32,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 150
     env:
-      SOURCE_MODEL: ${{ inputs.source_model || 'nectec/Pathumma-asr-streaming-th-0.6b' }}
+      SOURCE_MODEL: ${{ inputs.source_model }}
+      NEMO_FILE: ${{ inputs.nemo_file }}
       ATT_CONTEXT: ${{ inputs.att_context || 'auto' }}
       HF_TOKEN: ${{ secrets.HF_TOKEN }}
       HF_HUB_DISABLE_PROGRESS_BARS: '1'
@@ -78,21 +77,20 @@ jobs:
           python fetch_sample.py samples | tee samples/reference.txt
 
       - name: Export + quantize + check against NeMo
-        run: python pathumma_to_web.py --model "$SOURCE_MODEL" --att-context "$ATT_CONTEXT" --out models/pathumma samples/sample0.f32 samples/sample1.f32
+        run: python nemo_to_web.py --model "$SOURCE_MODEL" --nemo-file "$NEMO_FILE" --att-context "$ATT_CONTEXT" --out models/nemo samples/sample0.f32 samples/sample1.f32
 
       - name: App RNN-T engine (fp32, q8, q4)
         run: |
           REF0="$(sed -n 1p samples/reference.txt)"
           for f in encoder.onnx encoder_q8.onnx encoder_q4.onnx; do
-            node --experimental-strip-types test_rnnt.mts models/pathumma "$f" samples/sample0.f32 "$REF0"
+            node --experimental-strip-types test_rnnt.mts models/nemo "$f" samples/sample0.f32 "$REF0"
           done
-          node --experimental-strip-types test_rnnt.mts models/pathumma encoder_q4.onnx samples/all.f32
+          node --experimental-strip-types test_rnnt.mts models/nemo encoder_q4.onnx samples/all.f32
 
       - name: Upload to Hugging Face
-        # PR runs upload to <hf-user>/<default name> once all tests above pass.
-        if: github.event_name == 'pull_request' || inputs.target_repo != ''
+        if: inputs.target_repo != ''
         env:
           TARGET_REPO: ${{ inputs.target_repo }}
         run: |
           test -n "$HF_TOKEN" || { echo "::error::Add a HF_TOKEN repository secret (write access) to upload"; exit 1; }
-          python pathumma_upload.py models/pathumma "$SOURCE_MODEL" "$TARGET_REPO"
+          python nemo_upload.py models/nemo "$SOURCE_MODEL" "$TARGET_REPO"

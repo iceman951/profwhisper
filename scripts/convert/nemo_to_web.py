@@ -1,15 +1,16 @@
 """
-Export a NeMo FastConformer-RNNT model (Pathumma ASR 0.6B) to three small ONNX graphs the browser can run:
+Export a NeMo FastConformer transducer (RNN-T or TDT; Pathumma, Pruksa, OpenThai Edge ...) to three ONNX graphs
+the browser can run:
 
   onnx/encoder.onnx   raw 16 kHz audio [1, S] + audio_lens [1]  ->  enc [1, T, J] (joint-projected), enc_lens [1]
                       The mel front end is rebuilt from plain ops (Conv1d DFT instead of STFT) so it runs on WebGPU/WASM.
   onnx/decoder.onnx   token [1, 1] + LSTM state h, c [L, 1, H]  ->  dec [1, J] (joint-projected), h_out, c_out
-  onnx/joiner.onnx    enc [1, J] + dec [1, J]  ->  logits [1, V + 1]   (last id = blank)
+  onnx/joiner.onnx    enc [1, J] + dec [1, J]  ->  logits [1, V + 1 (+ D)]   (id V = blank; TDT adds D duration logits)
 
 plus q4 / q8 encoders (MatMulNBits) and vocab.json. Then checks: our front end vs NeMo's, and greedy decoding over
 the ONNX graphs vs NeMo's own transcribe().
 
-Usage: python pathumma_to_web.py --model nectec/Pathumma-asr-streaming-th-0.6b --out models/pathumma samples/sample0.f32 ...
+Usage: python nemo_to_web.py --model nectec/Pathumma-asr-rnnt-0.6b [--nemo-file x.nemo] --out models/nemo samples/sample0.f32 ...
 """
 import argparse
 import json
@@ -168,21 +169,38 @@ def export(module, args, path: Path, inputs, outputs, dynamic) -> None:
 # ----------------------------------------------------------------------------- greedy decoding over the ONNX graphs
 
 
-def greedy(enc_sess, dec_sess, join_sess, audio: np.ndarray, blank: int, layers: int, hidden: int, max_symbols: int):
+def greedy(enc_sess, dec_sess, join_sess, audio: np.ndarray, blank: int, layers: int, hidden: int, max_symbols: int,
+           durations: list[int]):
+    """Greedy RNN-T / TDT decoding (same algorithm as engines/rnnt.ts). RNN-T is TDT with durations {0 on a token,
+    1 on blank}."""
     enc, enc_lens = enc_sess.run(None, {"audio": audio[None, :], "audio_lens": np.array([len(audio)], dtype=np.int64)})
     h = np.zeros((layers, 1, hidden), np.float32)
     c = np.zeros_like(h)
     dec, h2, c2 = dec_sess.run(None, {"token": np.array([[blank]], np.int64), "h": h, "c": c})
     out = []
-    for t in range(int(enc_lens[0])):
-        for _ in range(max_symbols):
-            logits = join_sess.run(None, {"enc": enc[:, t, :], "dec": dec})[0]
-            k = int(logits[0].argmax())
-            if k == blank:
-                break
-            out.append(k)
-            h, c = h2, c2
-            dec, h2, c2 = dec_sess.run(None, {"token": np.array([[k]], np.int64), "h": h, "c": c})
+    T, t = int(enc_lens[0]), 0
+    D = len(durations)
+    while t < T:
+        symbols, again = 0, True
+        while again and symbols < max_symbols and t < T:
+            logits = join_sess.run(None, {"enc": enc[:, t, :], "dec": dec})[0][0]
+            if D:
+                k = int(logits[:-D].argmax())
+                skip = durations[int(logits[-D:].argmax())]
+            else:
+                k = int(logits.argmax())
+                skip = 1 if k == blank else 0
+            if k != blank:
+                out.append(k)
+                h, c = h2, c2
+                dec, h2, c2 = dec_sess.run(None, {"token": np.array([[k]], np.int64), "h": h, "c": c})
+            elif skip == 0:
+                skip = 1
+            symbols += 1
+            t += skip
+            again = skip == 0
+        if again and symbols >= max_symbols:
+            t += 1
     return out
 
 
@@ -195,6 +213,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
     ap.add_argument("--out", default="out")
+    ap.add_argument("--nemo-file", default="", help="checkpoint inside the repo (default: the first .nemo)")
     ap.add_argument("--att-context", default="auto", help="left,right frames for cache-aware encoders (auto = most right context)")
     ap.add_argument("samples", nargs="*")
     args = ap.parse_args()
@@ -209,8 +228,9 @@ def main() -> None:
     # from_pretrained() only finds "<repo name>.nemo"; this repo names its checkpoint differently.
     files = HfApi().list_repo_files(args.model)
     print("repo files:", files)
-    nemo = [f for f in files if f.endswith(".nemo")]
+    nemo = [args.nemo_file] if args.nemo_file else [f for f in files if f.endswith(".nemo")]
     if nemo:
+        print("using", nemo[0])
         m = nemo_asr.models.ASRModel.restore_from(hf_hub_download(args.model, nemo[0]), map_location="cpu")
     else:
         m = nemo_asr.models.ASRModel.from_pretrained(args.model, map_location="cpu")
@@ -233,8 +253,16 @@ def main() -> None:
         dc = m.cfg.decoding
         dc.strategy = "greedy_batch"
         m.change_decoding_strategy(dc)
-    extra = getattr(m.joint, "num_extra_outputs", 0)
-    assert extra == 0, f"joint has {extra} extra outputs (TDT?) - not supported"
+    extra = int(getattr(m.joint, "num_extra_outputs", 0) or 0)
+    durations: list[int] = []
+    if extra:  # TDT: the joint also predicts how many frames to skip
+        for src in (m.cfg.get("model_defaults", {}).get("tdt_durations"), m.cfg.decoding.get("durations"),
+                    m.cfg.get("loss", {}).get("tdt_kwargs", {}).get("durations")):
+            if src:
+                durations = [int(v) for v in src]
+                break
+        assert len(durations) == extra, f"joint has {extra} extra outputs but durations={durations}"
+        print("TDT durations:", durations)
     blank = m.decoder.blank_idx
     assert getattr(m.decoder, "blank_as_pad", True), "decoder needs blank_as_pad so the SOS embedding is zeros"
     layers = m.decoder.pred_rnn_layers
@@ -288,7 +316,7 @@ def main() -> None:
     pieces = [tok.ids_to_tokens([i])[0] for i in range(V)]
     assert blank == V, f"expected blank == vocab size, got blank={blank}, V={V}"
     vocab = {"pieces": pieces, "blank": blank, "frameSeconds": frame_s, "predLayers": layers, "predHidden": hidden,
-             "maxSymbols": max_symbols}
+             "maxSymbols": max_symbols, "durations": durations}
     (out / "vocab.json").write_text(json.dumps(vocab, ensure_ascii=False))
 
     # --- end-to-end check: NeMo transcribe vs greedy over our ONNX graphs
@@ -300,12 +328,14 @@ def main() -> None:
         audio = np.fromfile(s, dtype=np.float32)
         wav = Path(s).with_suffix(".wav")
         sf.write(wav, audio, SR)
-        hyp = m.transcribe([str(wav)], batch_size=1, verbose=False)[0]
+        hyp = m.transcribe([str(wav)], batch_size=1, verbose=False)
+        while isinstance(hyp, (list, tuple)):  # older NeMo returns (best, all) for transducers
+            hyp = hyp[0]
         nemo_text = hyp.text if hasattr(hyp, "text") else str(hyp)
         row = {"nemo": nemo_text}
         for name in ("encoder.onnx", "encoder_q8.onnx", "encoder_q4.onnx"):
             es = ort.InferenceSession(str(onnx_dir / name), opts)
-            ids = greedy(es, dec_s, join_s, audio, blank, layers, hidden, max_symbols)
+            ids = greedy(es, dec_s, join_s, audio, blank, layers, hidden, max_symbols, durations)
             row[name] = tok.ids_to_text(ids)
         results[s] = row
         print(json.dumps({s: row}, ensure_ascii=False, indent=1))
