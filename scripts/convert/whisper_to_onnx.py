@@ -59,7 +59,8 @@ def save(model: onnx.ModelProto, path: Path) -> None:
     data = path.with_name(path.name + "_data")
     if data.exists():
         data.unlink()
-    if model.ByteSize() >= TWO_GB or sum(t.ByteSize() for t in model.graph.initializer) >= TWO_GB:
+    # Not model.ByteSize(): protobuf refuses to even measure a message over 2 GB.
+    if sum(t.ByteSize() for t in model.graph.initializer) >= TWO_GB - 64 * 1024**2:
         onnx.save_model(model, str(path), save_as_external_data=True, all_tensors_to_one_file=True, location=data.name)
     else:
         onnx.save_model(model, str(path))
