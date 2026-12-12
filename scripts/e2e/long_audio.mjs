@@ -46,6 +46,7 @@ const t1 = Date.now()
 await convert.click()
 const progress = page.locator('[role=progressbar][aria-label="กำลังแปลงเสียง"]')
 let shotMid = false
+let stopped = false
 let lastLog = 0
 const timeline = []
 for (;;) {
@@ -62,8 +63,10 @@ for (;;) {
     shotMid = true
     await page.screenshot({ path: `${outDir}/2-running.png`, fullPage: true })
   }
-  if (stopAt && pct >= Number(stopAt) * 100) {
+  if (stopAt && !stopped && pct >= Number(stopAt) * 100) {
+    stopped = true
     await page.getByRole('button', { name: /หยุดและเก็บส่วนที่ถอดแล้ว/ }).click()
+    await page.screenshot({ path: `${outDir}/2b-stopping.png`, fullPage: true })
   }
   await page.waitForTimeout(1000)
 }
