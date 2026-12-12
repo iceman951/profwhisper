@@ -4,10 +4,10 @@
  * Talks to the page only through the typed messages in ./protocol.ts; each model family lives in engines/.
  */
 import { detectBackend, type Backend } from '$shared/device'
-import { isOnnxCached, loadCtc, loadRnnt } from './engines/onnx-web'
-import { isPaxaCached, loadPaxa } from './engines/paxa'
+import { deleteOnnxCache, isOnnxCached, loadCtc, loadRnnt } from './engines/onnx-web'
+import { deletePaxaCache, isPaxaCached, loadPaxa } from './engines/paxa'
 import type { Engine } from './engines/types'
-import { isWhisperCached, loadWhisper } from './engines/whisper'
+import { deleteWhisperCache, isWhisperCached, loadWhisper } from './engines/whisper'
 import { findModel } from './models'
 import type { WorkerRequest, WorkerResponse } from './protocol'
 
@@ -64,10 +64,27 @@ async function load(modelId: string) {
   post({ type: 'ready', modelId })
 }
 
-async function transcribe(audio: Float32Array, language: string | null) {
+async function deleteCache(modelId: string) {
+  const model = findModel(modelId)
+  if (!model) return
+  const backend = await getBackend()
+  if (current?.modelId === modelId) {
+    await current.engine.dispose()
+    current = null
+  }
+  if (model.engine === 'whisper') await deleteWhisperCache(model, backend)
+  else if (model.engine === 'paxa') await deletePaxaCache()
+  else await deleteOnnxCache(model)
+  post({ type: 'deleted', modelId })
+}
+
+async function transcribe(audio: Float32Array, language: string | null, boost?: string[]) {
   if (!current) throw new Error('ยังไม่ได้โหลดโมเดล')
-  const result = await current.engine.transcribe(audio, language, (text, progress) =>
-    post({ type: 'partial', text, progress }),
+  const result = await current.engine.transcribe(
+    audio,
+    language,
+    (text, progress) => post({ type: 'partial', text, progress }),
+    boost,
   )
   post({ type: 'result', ...result })
 }
@@ -77,7 +94,8 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   try {
     if (msg.type === 'check-cache') await checkCache(msg.modelIds)
     else if (msg.type === 'load') await load(msg.modelId)
-    else if (msg.type === 'transcribe') await transcribe(msg.audio, msg.language)
+    else if (msg.type === 'delete-cache') await deleteCache(msg.modelId)
+    else if (msg.type === 'transcribe') await transcribe(msg.audio, msg.language, msg.boost)
   } catch (err) {
     console.error(err)
     post({ type: 'error', message: err instanceof Error ? err.message : String(err) })

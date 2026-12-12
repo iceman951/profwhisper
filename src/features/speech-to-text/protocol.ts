@@ -11,7 +11,8 @@ export interface Segment {
 export type WorkerRequest =
   | { type: 'check-cache'; modelIds: string[] }
   | { type: 'load'; modelId: string }
-  | { type: 'transcribe'; audio: Float32Array; language: string | null }
+  | { type: 'delete-cache'; modelId: string }
+  | { type: 'transcribe'; audio: Float32Array; language: string | null; boost?: string[] }
 
 /** Messages the worker sends back. */
 export type WorkerResponse =
@@ -19,6 +20,7 @@ export type WorkerResponse =
   | { type: 'cached'; modelIds: string[] }
   | { type: 'download'; loaded: number; total: number }
   | { type: 'ready'; modelId: string }
+  | { type: 'deleted'; modelId: string }
   | { type: 'partial'; text: string; progress: number }
   | { type: 'result'; text: string; segments: Segment[] }
   | { type: 'error'; message: string }
