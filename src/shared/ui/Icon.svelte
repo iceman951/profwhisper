@@ -17,6 +17,7 @@
     | 'stop'
     | 'chevron-down'
     | 'trash'
+    | 'x'
 
   let {
     name,
@@ -87,6 +88,8 @@
   {:else if name === 'trash'}
     <path d="M3 6h18m-2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
     <path d="M10 11v6m4-6v6" />
+  {:else if name === 'x'}
+    <path d="M18 6 6 18M6 6l12 12" />
   {/if}
 </svg>
 

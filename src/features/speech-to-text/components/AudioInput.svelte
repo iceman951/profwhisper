@@ -1,9 +1,10 @@
 <script lang="ts">
   import { formatBytes, formatDuration } from '$shared/format'
+  import EditorialArt from '$shared/ui/EditorialArt.svelte'
   import Icon from '$shared/ui/Icon.svelte'
   import { probeDuration } from '../audio'
   import { LANGUAGES } from '../languages'
-  import { findModel, supportsBoost } from '../models'
+  import { DEFAULT_MODEL_ID, findModel, supportsBoost } from '../models'
   import { isLongFile, type SpeechToText } from '../stt.svelte'
   import ModelPicker from './ModelPicker.svelte'
 
@@ -73,21 +74,32 @@
     ondragleave={() => (dragging = false)}
     ondrop={onDrop}
   >
-    <div class="file-info">
-      <span class="file-icon">
-        <Icon name="file-audio" size={20} strokeWidth={1.8} />
-      </span>
-      <div class="file-meta">
-        <strong class="file-name">{file.name}</strong>
-        <span class="file-size">
-          {Number.isFinite(duration) ? `${formatBytes(file.size)} · ยาว ${formatDuration(duration)}` : formatBytes(file.size)}
+    <div class="file-main">
+      <div class="file-info">
+        <span class="file-icon">
+          <Icon name="file-audio" size={20} strokeWidth={1.8} />
+        </span>
+        <div class="file-meta">
+          <strong class="file-name">{file.name}</strong>
+          <span class="file-size">
+            {Number.isFinite(duration) ? `${formatBytes(file.size)} · ยาว ${formatDuration(duration)}` : formatBytes(file.size)}
+          </span>
+        </div>
+      </div>
+      <button type="button" data-size="sm" disabled={stt.busy} onclick={() => input.click()}>
+        <Icon name="refresh" size={14} />
+        <span>เปลี่ยนไฟล์</span>
+      </button>
+    </div>
+
+    {#if long}
+      <div class="file-foot">
+        <Icon name="clock" size={14} />
+        <span>
+          ไฟล์ยาว ระบบจะแบ่งถอดทีละช่วงราว 5 นาทีและทยอยแสดงผลระหว่างทาง กดหยุดได้ทุกเมื่อ เปิดแท็บนี้ไว้จนเสร็จ
         </span>
       </div>
-    </div>
-    <button type="button" data-size="sm" disabled={stt.busy} onclick={() => input.click()}>
-      <Icon name="refresh" size={14} />
-      <span>เปลี่ยนไฟล์</span>
-    </button>
+    {/if}
   </div>
 {:else}
   <button
@@ -100,33 +112,48 @@
     ondragleave={() => (dragging = false)}
     ondrop={onDrop}
   >
-    <span class="drop-icon">
-      <Icon name="upload" size={19} strokeWidth={1.9} />
-    </span>
+    <EditorialArt variant="drop" />
     <span class="drop-title">ลากไฟล์เสียงมาวาง หรือคลิกเพื่อเลือกไฟล์</span>
-    <span class="drop-hint">รองรับ MP3, M4A, WAV, OGG, WEBM และวิดีโอ MP4</span>
+    <span class="format-chips" aria-label="รองรับไฟล์เสียงและวิดีโอ">
+      <span>MP3</span>
+      <span>M4A</span>
+      <span>WAV</span>
+      <span>OGG</span>
+      <span>WEBM</span>
+      <span>MP4</span>
+    </span>
   </button>
 {/if}
 
-{#if long}
-  <p class="notice">
-    <Icon name="clock" size={14} />
-    <span>
-      ไฟล์ยาว ระบบจะอ่านและถอดทีละช่วงราว 5 นาที ข้อความจะทยอยขึ้นระหว่างทาง
-      และกดหยุดได้ทุกเมื่อโดยเก็บส่วนที่ถอดแล้ว เปิดแท็บนี้ไว้จนเสร็จ
-    </span>
-  </p>
-{/if}
-
 {#if slowForThis && model}
-  <p class="notice warn" role="status">
-    <Icon name="alert" size={14} />
-    <span>
-      {model.name} เป็นโมเดลใหญ่ ถอดไฟล์ยาวได้ช้า{stt.backend === 'wasm'
-        ? ' และเครื่องนี้ไม่มี WebGPU จึงอาจใช้เวลานานกว่าความยาวไฟล์'
-        : ''} แนะนำ VISAI หรือ Paxa PoopeyASR ที่เร็วกว่ามาก
-    </span>
-  </p>
+  <div class="notice warn" role="status">
+    <div class="warn-copy">
+      <Icon name="alert" size={15} />
+      <span>
+        <strong>{model.name}</strong> เป็นโมเดลขนาดใหญ่ จึงถอดไฟล์ยาวได้ช้า{stt.backend === 'wasm'
+          ? ' และเครื่องนี้ไม่มี WebGPU จึงอาจใช้เวลานานกว่าความยาวไฟล์'
+          : ''}
+      </span>
+    </div>
+    <div class="warn-actions">
+      <button
+        type="button"
+        class="quick-switch"
+        disabled={stt.busy}
+        onclick={() => stt.selectModel(DEFAULT_MODEL_ID)}
+      >
+        สลับไป VISAI
+      </button>
+      <button
+        type="button"
+        class="quick-switch"
+        disabled={stt.busy}
+        onclick={() => stt.selectModel('paxalabs/paxa-poopeyasr-50m')}
+      >
+        สลับไป Paxa (57 MB)
+      </button>
+    </div>
+  </div>
 {/if}
 
 <input bind:this={input} type="file" accept="audio/*,video/*" hidden onchange={(e) => pick(e.currentTarget.files)} />
@@ -205,9 +232,9 @@
     height: auto;
     white-space: normal;
     display: grid;
-    gap: 6px;
+    gap: 10px;
     place-items: center;
-    padding: 32px 20px;
+    padding: 28px 20px;
     border: 1.5px dashed var(--border-strong);
     border-radius: var(--radius-md);
     background: var(--surface-2);
@@ -225,41 +252,36 @@
     background: var(--surface);
   }
 
-  .drop-icon {
-    width: 42px;
-    height: 42px;
-    border-radius: 50%;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    box-shadow: var(--shadow-xs);
-    color: var(--text);
-    display: inline-grid;
-    place-items: center;
-    margin-bottom: 4px;
-  }
-
   .drop-title {
-    font-size: 0.95rem;
+    font-size: 0.96rem;
     font-weight: 600;
     color: var(--text);
   }
 
-  .drop-hint {
-    font-size: 0.83rem;
+  .format-chips {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .format-chips span {
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border);
+    background: var(--surface);
     color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
   }
 
   .file-card {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-    padding: 14px 16px;
     border-radius: var(--radius-md);
     background: var(--surface);
-    border: 1px solid var(--border);
+    border: 1px solid var(--border-strong);
     box-shadow: var(--shadow-xs);
+    overflow: hidden;
     transition:
       border-color var(--duration-fast) var(--ease-standard),
       background-color var(--duration-fast) var(--ease-standard);
@@ -268,6 +290,33 @@
   .file-card.dragging {
     border-style: dashed;
     border-color: var(--accent);
+  }
+
+  .file-main {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 14px 16px;
+  }
+
+  .file-foot {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 16px;
+    background: var(--surface-2);
+    border-top: 1px solid var(--border);
+    font-size: 0.81rem;
+    line-height: 1.55;
+    color: var(--text-2);
+  }
+
+  .file-foot :global(.icon) {
+    flex-shrink: 0;
+    margin-top: 2px;
+    color: var(--muted);
   }
 
   .file-info {
@@ -346,6 +395,9 @@
     justify-content: space-between;
     gap: 12px;
     flex-wrap: wrap;
+    margin-top: 4px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
   }
 
   .lang-field {
@@ -375,28 +427,51 @@
     }
   }
 
-  .notice {
-    margin: 0;
+  .notice.warn {
+    display: grid;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: var(--radius-md);
+    background: var(--warning-bg);
+    border: 1px solid var(--warning-border);
+    color: var(--warning);
+    font-size: 0.84rem;
+    line-height: 1.55;
+  }
+
+  .warn-copy {
     display: flex;
     align-items: flex-start;
     gap: 8px;
-    padding: 10px 14px;
-    border-radius: var(--radius-md);
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    font-size: 0.84rem;
-    line-height: 1.6;
-    color: var(--text-2);
   }
 
-  .notice :global(.icon) {
+  .warn-copy :global(.icon) {
     flex-shrink: 0;
     margin-top: 3px;
   }
 
-  .notice.warn {
-    border-color: var(--border-strong);
+  .warn-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-left: 23px;
+  }
+
+  .quick-switch {
+    min-height: 30px;
+    padding: 0 11px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--warning-border);
+    background: var(--surface);
     color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .quick-switch:hover:not(:disabled) {
+    border-color: var(--warning);
+    background: var(--surface-2);
   }
 
   .privacy {

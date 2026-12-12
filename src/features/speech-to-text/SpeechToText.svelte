@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EditorialArt from '$shared/ui/EditorialArt.svelte'
   import Icon from '$shared/ui/Icon.svelte'
   import AudioInput from './components/AudioInput.svelte'
   import TranscriptView from './components/TranscriptView.svelte'
@@ -13,9 +14,15 @@
 
 <div class="page">
   <header class="hero">
-    <h1>แปลงเสียงพูดเป็นข้อความ</h1>
-    <p class="subtitle">ถอดเสียงภาษาไทยด้วยโมเดลแบบเปิดที่ดีที่สุด บนเบราว์เซอร์ของคุณเอง</p>
-    <p class="trust-line">ฟรี ไม่ต้องสมัคร · ไม่ส่งไฟล์ออกนอกเครื่อง · ส่งออก .txt / .srt / .vtt</p>
+    <div class="hero-copy">
+      <h1>แปลงเสียงพูดเป็นข้อความ</h1>
+      <p class="subtitle">ถอดเสียงภาษาไทยด้วยโมเดลแบบเปิดที่ดีที่สุด บนเบราว์เซอร์ของคุณเอง</p>
+      <p class="trust-line">ฟรี ไม่ต้องสมัคร · ไม่ส่งไฟล์ออกนอกเครื่อง · ส่งออก .txt / .srt / .vtt</p>
+    </div>
+
+    <div class="hero-art" aria-hidden="true">
+      <EditorialArt variant="hero" />
+    </div>
   </header>
 
   {#if stt.error}
@@ -54,33 +61,66 @@
   }
 
   .hero {
-    text-align: center;
-    padding: 12px 0 10px;
+    display: grid;
+    grid-template-columns: 1fr 240px;
+    align-items: center;
+    gap: 28px;
+    padding: 8px 0 6px;
+  }
+
+  .hero-copy {
     display: grid;
     gap: 8px;
-    justify-items: center;
+    text-align: left;
     text-wrap: balance;
   }
 
   .hero h1 {
     margin: 0;
-    font-size: clamp(var(--font-size-2xl), 4.2vw, var(--font-size-4xl));
+    font-size: clamp(var(--font-size-2xl), 3.8vw, var(--font-size-4xl));
     font-weight: 600;
     letter-spacing: -0.03em;
-    line-height: 1.2;
+    line-height: 1.18;
     color: var(--text);
   }
 
   .subtitle {
     margin: 0;
     font-size: var(--font-size-base);
-    color: var(--muted);
+    color: var(--text-2);
+    line-height: 1.5;
   }
 
   .trust-line {
-    margin: 4px 0 0;
+    margin: 2px 0 0;
     font-size: var(--font-size-sm);
     color: var(--muted);
+  }
+
+  .hero-art {
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    padding: 10px;
+    box-shadow: var(--shadow-xs);
+  }
+
+  @media (max-width: 640px) {
+    .hero {
+      grid-template-columns: 1fr;
+      gap: 14px;
+      padding: 6px 0 2px;
+    }
+
+    .hero-copy {
+      text-align: center;
+      justify-items: center;
+    }
+
+    .hero-art {
+      max-width: 240px;
+      margin: 0 auto;
+    }
   }
 
   .error {

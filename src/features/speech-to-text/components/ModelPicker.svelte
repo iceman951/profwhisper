@@ -1,15 +1,17 @@
 <script lang="ts">
-  import { formatBytes } from '$shared/format'
   import Icon from '$shared/ui/Icon.svelte'
-  import ProgressBar from '$shared/ui/ProgressBar.svelte'
   import { findModel, STT_MODELS } from '../models'
   import type { SpeechToText } from '../stt.svelte'
 
-  let { stt }: { stt: SpeechToText } = $props()
+  interface Props {
+    stt: SpeechToText
+  }
 
+  let { stt }: Props = $props()
   let open = $state(false)
   let filter = $state<'all' | 'cached'>('all')
   let confirmDeleteId = $state<string | null>(null)
+  let dialog: HTMLDialogElement
   let confirmTimer: ReturnType<typeof setTimeout> | null = null
 
   const backend = $derived(stt.backend ?? 'wasm')
@@ -22,283 +24,392 @@
   const visibleModels = $derived(filter === 'cached' && cachedModels.length > 0 ? cachedModels : STT_MODELS)
 
   function clearConfirm() {
+    confirmDeleteId = null
     if (confirmTimer) {
       clearTimeout(confirmTimer)
       confirmTimer = null
     }
-    confirmDeleteId = null
   }
 
-  function requestDelete(modelId: string) {
-    if (confirmDeleteId === modelId) {
+  function requestDelete(e: MouseEvent, id: string) {
+    e.stopPropagation()
+    if (confirmDeleteId === id) {
       clearConfirm()
-      stt.deleteModel(modelId)
+      void stt.deleteModel(id)
       return
     }
     clearConfirm()
-    confirmDeleteId = modelId
-    confirmTimer = setTimeout(clearConfirm, 3500)
+    confirmDeleteId = id
+    confirmTimer = setTimeout(() => {
+      confirmDeleteId = null
+      confirmTimer = null
+    }, 3500)
   }
 
-  function toggleOpen() {
-    open = !open
-    if (!open) clearConfirm()
+  function openModal() {
+    clearConfirm()
+    open = true
+    if (dialog && !dialog.open) {
+      dialog.showModal()
+    }
+  }
+
+  function closeModal() {
+    clearConfirm()
+    open = false
+    if (dialog && dialog.open) {
+      dialog.close()
+    }
+  }
+
+  function handleDialogClick(e: MouseEvent) {
+    if (e.target === dialog) {
+      closeModal()
+    }
+  }
+
+  function handleSelect(id: string) {
+    stt.selectModel(id)
+    clearConfirm()
+    closeModal()
   }
 </script>
 
 <div class="picker">
-  <div class="model-bar">
-    <div class="bar-info">
+  <div class="picker-head">
+    <span class="field-label">โมเดลถอดเสียง</span>
+    {#if cachedModels.length > 0}
+      <span class="cache-summary">
+        โหลดไว้แล้ว {cachedModels.length}/{STT_MODELS.length} · {cachedTotalMB.toLocaleString()} MB
+      </span>
+    {/if}
+  </div>
+
+  <!-- Closed inline combobox bar: distinctly crisp white on the workspace surface -->
+  <div
+    class="model-bar"
+    class:ready={selectedReady}
+    class:busy={stt.busy}
+  >
+    <div class="bar-left">
       <span
-        class="dot"
-        data-variant={selectedReady || selectedCached ? undefined : 'neutral'}
+        class="status-dot"
+        class:ready={selectedReady}
+        class:cached={selectedCached && !selectedReady}
         aria-hidden="true"
       ></span>
-      <div class="bar-text">
-        <div class="bar-title">
-          <strong class="bar-name">{selectedModel.name}</strong>
-          {#if selectedModel.recommended}
-            <span class="pill rec" data-variant="inverse">แนะนำ</span>
+      <div class="bar-info">
+        <div class="bar-title-line">
+          <span class="bar-name">{selectedModel.name}</span>
+          {#if selectedModel.badge}
+            <span class="badge-chip">{selectedModel.badge}</span>
           {/if}
         </div>
-        <span class="bar-sub">
+        <span class="bar-meta">
           {#if selectedReady}
-            โหลดแล้ว (พร้อมใช้) · ~{selectedModel.sizeMB[backend]} MB · ผิด {selectedModel.cer.toFixed(1)}%
+            พร้อมใช้งาน
           {:else if selectedCached}
-            โหลดแล้ว · ~{selectedModel.sizeMB[backend]} MB · ผิด {selectedModel.cer.toFixed(1)}%
+            โหลดไว้แล้วในเครื่อง
           {:else}
-            ยังไม่โหลด · ~{selectedModel.sizeMB[backend]} MB · ผิด {selectedModel.cer.toFixed(1)}%
+            ยังไม่โหลด
           {/if}
+          · ~{selectedModel.sizeMB[backend]} MB · ผิด {selectedModel.wer}
         </span>
       </div>
     </div>
 
     <div class="bar-actions">
-      {#if !selectedCached && !downloading}
+      {#if !selectedCached}
         <button
           type="button"
-          data-variant="primary"
-          data-size="sm"
-          disabled={stt.busy}
-          onclick={() => {
-            clearConfirm()
-            stt.downloadModel(selectedModel.id)
-          }}
+          class="bar-btn download"
+          disabled={stt.busy || downloading}
+          onclick={() => stt.downloadModel(selectedModel.id)}
         >
-          <Icon name="download" size={13} strokeWidth={2.1} />
+          <Icon name="download" size={14} />
           <span>ดาวน์โหลด</span>
         </button>
       {/if}
 
       <button
         type="button"
-        data-size="sm"
-        disabled={stt.busy}
+        class="bar-btn trigger"
+        aria-haspopup="dialog"
         aria-expanded={open}
-        onclick={toggleOpen}
+        onclick={openModal}
       >
-        <span>{open ? 'ปิด' : 'เปลี่ยนโมเดล'}</span>
-        <span class="chev" class:open aria-hidden="true">
-          <Icon name="chevron-down" size={14} />
-        </span>
+        <span>เปลี่ยนโมเดล</span>
+        <Icon name="chevron-down" size={15} />
       </button>
     </div>
   </div>
+</div>
 
-  {#if downloading}
-    <div class="status-box">
-      <div class="status-head">
-        <span class="status-label">
-          {stt.download.total ? `กำลังดาวน์โหลด ${selectedModel.name}` : `กำลังเตรียม ${selectedModel.name}…`}
-        </span>
-        {#if stt.download.total}
-          <span class="status-bytes">
-            {formatBytes(stt.download.loaded)} / {formatBytes(stt.download.total)}
-          </span>
-        {/if}
+<!-- Elevated modal / bottom sheet for choosing, downloading, and deleting models -->
+<dialog
+  bind:this={dialog}
+  class="model-dialog"
+  aria-label="เลือกโมเดลถอดเสียง"
+  onclick={handleDialogClick}
+  onclose={() => {
+    open = false
+    clearConfirm()
+  }}
+>
+  <div class="dialog-shell">
+    <header class="dialog-header">
+      <div class="dialog-title-group">
+        <h2>เลือกโมเดลถอดเสียง</h2>
+        <p class="dialog-sub">
+          ทำงานบนเบราว์เซอร์ทั้งหมด ({backend === 'webgpu' ? 'WebGPU' : 'CPU / WASM'}) · โหลดแล้ว {cachedModels.length}/{STT_MODELS.length} โมเดล
+        </p>
       </div>
-      <ProgressBar
-        value={stt.download.total ? stt.download.loaded / stt.download.total : null}
-        label="กำลังดาวน์โหลดโมเดล"
-      />
+      <button
+        type="button"
+        class="close-btn"
+        aria-label="ปิดหน้าต่าง"
+        onclick={closeModal}
+      >
+        <Icon name="x" size={16} />
+      </button>
+    </header>
+
+    <div class="dialog-toolbar">
+      <div class="filter-tabs" role="tablist" aria-label="ตัวกรองโมเดล">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={filter === 'all'}
+          class="tab"
+          class:active={filter === 'all'}
+          onclick={() => (filter = 'all')}
+        >
+          ทั้งหมด ({STT_MODELS.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={filter === 'cached'}
+          class="tab"
+          class:active={filter === 'cached'}
+          disabled={cachedModels.length === 0}
+          onclick={() => (filter = 'cached')}
+        >
+          โหลดแล้ว ({cachedModels.length})
+        </button>
+      </div>
+
+      {#if cachedModels.length > 0}
+        <span class="storage-pill">ใช้พื้นที่ ~{cachedTotalMB.toLocaleString()} MB</span>
+      {/if}
     </div>
-  {/if}
 
-  {#if open}
-    <div class="drawer">
-      <div class="drawer-head">
-        <span class="cache-summary">
-          {#if cachedModels.length > 0}
-            <span class="dot" aria-hidden="true"></span>
-            <span>โหลดไว้แล้ว {cachedModels.length}/{STT_MODELS.length} โมเดล (~{cachedTotalMB} MB)</span>
-          {:else}
-            <span>ยังไม่ได้โหลดโมเดลไว้ในเครื่อง ({STT_MODELS.length} โมเดล)</span>
-          {/if}
-        </span>
-
-        {#if cachedModels.length > 0}
-          <div class="filters" role="group" aria-label="กรองรายการโมเดล">
-            <button
-              type="button"
-              class="filter-btn"
-              aria-pressed={filter === 'all'}
-              onclick={() => (filter = 'all')}
-            >
-              ทั้งหมด
-            </button>
-            <button
-              type="button"
-              class="filter-btn"
-              aria-pressed={filter === 'cached'}
-              onclick={() => (filter = 'cached')}
-            >
-              โหลดแล้ว ({cachedModels.length})
-            </button>
-          </div>
-        {/if}
+    {#if downloading && stt.download}
+      <div class="dl-bar" role="status">
+        <div class="dl-top">
+          <span>
+            กำลังดาวน์โหลด {selectedModel.name}
+            {#if stt.download.file}
+              <span class="dl-file">· {stt.download.file}</span>
+            {/if}
+          </span>
+          <span class="dl-pct">{stt.download.pct}%</span>
+        </div>
+        <div class="dl-track">
+          <div class="dl-fill" style:width="{stt.download.pct}%"></div>
+        </div>
       </div>
+    {/if}
 
-      <div class="model-list" role="radiogroup" aria-label="เลือกโมเดล">
-        {#each visibleModels as model (model.id)}
-          {@const selected = stt.modelId === model.id}
-          {@const cached = stt.cachedModelIds.includes(model.id)}
-          {@const loaded = stt.loadedModelId === model.id}
-          {@const deleting = stt.deletingModelId === model.id}
-          {@const confirming = confirmDeleteId === model.id}
-          <div class="model-row" class:selected>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              class="row-select"
-              disabled={stt.busy && !selected}
-              onclick={() => {
-                clearConfirm()
-                stt.selectModel(model.id)
-                open = false
-              }}
-            >
-              <div class="row-left">
-                <span class="radio" class:checked={selected} aria-hidden="true"></span>
-                <div class="row-text">
-                  <div class="row-title">
-                    <strong class="row-name">{model.name}</strong>
-                    {#if model.recommended}
-                      <span class="pill rec" data-variant="inverse">แนะนำ</span>
-                    {/if}
-                  </div>
-                  <span class="row-desc">{model.description}</span>
-                </div>
-              </div>
+    <div class="dialog-list" role="radiogroup" aria-label="รายการโมเดล">
+      {#each visibleModels as m (m.id)}
+        {@const active = stt.modelId === m.id}
+        {@const cached = stt.cachedModelIds.includes(m.id)}
+        {@const loaded = stt.loadedModelId === m.id}
+        {@const deleting = stt.deletingModelId === m.id}
+        {@const confirming = confirmDeleteId === m.id}
+        {@const size = m.sizeMB[backend]}
 
-              <div class="row-pills">
-                <span class="pill" data-variant="neutral" title="อัตราตัวอักษรผิดบน Thai ASR Leaderboard (ยิ่งน้อยยิ่งแม่น)">
-                  ผิด {model.cer.toFixed(1)}%
-                </span>
-                {#if cached}
-                  <span class="pill cached">
-                    <span class="dot" aria-hidden="true"></span>
-                    <span>{loaded ? 'พร้อมใช้' : 'โหลดแล้ว'} · ~{model.sizeMB[backend]} MB</span>
-                  </span>
-                {:else}
-                  <span class="pill" data-variant="neutral">
-                    ~{model.sizeMB[backend]} MB
-                  </span>
+        <div class="model-row" class:active>
+          <button
+            type="button"
+            class="row-main"
+            role="radio"
+            aria-checked={active}
+            disabled={stt.busy}
+            onclick={() => handleSelect(m.id)}
+          >
+            <span class="radio-dot" class:checked={active} aria-hidden="true"></span>
+            <span class="row-copy">
+              <span class="row-head">
+                <span class="row-name">{m.name}</span>
+                {#if m.badge}
+                  <span class="badge-chip">{m.badge}</span>
                 {/if}
-              </div>
-            </button>
+                {#if active}
+                  <span class="selected-tag">ที่เลือก</span>
+                {/if}
+              </span>
+              <span class="row-note">{m.note}</span>
+            </span>
+          </button>
+
+          <div class="row-meta">
+            <span class="metric-chip" title="อัตราคำผิดพลาดเฉลี่ยบนภาษาไทย">ผิด {m.wer}</span>
+
+            {#if loaded}
+              <span class="state-chip cached" title="พร้อมใช้ในหน่วยความจำ">
+                <span class="chip-dot"></span>
+                <span>พร้อมใช้ · ~{size} MB</span>
+              </span>
+            {:else if cached}
+              <span class="state-chip cached" title="บันทึกไว้ในแคชเบราว์เซอร์แล้ว">
+                <span class="chip-dot"></span>
+                <span>โหลดแล้ว · ~{size} MB</span>
+              </span>
+            {:else}
+              <span class="state-chip" title="ขนาดไฟล์โดยประมาณ">
+                <span>~{size} MB</span>
+              </span>
+            {/if}
 
             {#if cached}
               <button
                 type="button"
-                class="delete-btn"
+                class="row-action danger"
                 class:confirming
-                disabled={stt.busy}
-                title={deleting
-                  ? 'กำลังลบ…'
-                  : confirming
-                    ? 'คลิกอีกครั้งเพื่อยืนยันการลบ'
-                    : `ลบ ${model.name} ออกจากเครื่อง`}
-                aria-label={deleting
-                  ? `กำลังลบ ${model.name}`
-                  : confirming
-                    ? `ยืนยันลบ ${model.name}`
-                    : `ลบ ${model.name} ออกจากเครื่อง`}
-                onclick={() => requestDelete(model.id)}
+                disabled={stt.busy || deleting}
+                title={confirming ? 'กดอีกครั้งเพื่อลบไฟล์โมเดลออกจากเครื่อง' : 'ลบไฟล์โมเดลที่โหลดไว้'}
+                onclick={(e) => requestDelete(e, m.id)}
               >
+                <Icon name="trash" size={14} />
                 {#if deleting}
-                  <span>กำลังลบ…</span>
+                  <span>กำลังลบ...</span>
                 {:else if confirming}
-                  <Icon name="trash" size={13} strokeWidth={2} />
-                  <span>ยืนยันลบ?</span>
-                {:else}
-                  <Icon name="trash" size={14} strokeWidth={1.8} />
+                  <span>ยืนยันลบ</span>
                 {/if}
               </button>
             {:else}
               <button
                 type="button"
-                class="download-btn"
-                disabled={stt.busy}
-                title={`ดาวน์โหลด ${model.name} (~${model.sizeMB[backend]} MB)`}
-                aria-label={`ดาวน์โหลด ${model.name} (~${model.sizeMB[backend]} MB)`}
-                onclick={() => {
-                  clearConfirm()
-                  stt.downloadModel(model.id)
+                class="row-action dl"
+                disabled={stt.busy || downloading}
+                title="ดาวน์โหลดโมเดลนี้เก็บไว้ในเครื่อง"
+                onclick={(e) => {
+                  e.stopPropagation()
+                  stt.downloadModel(m.id)
                 }}
               >
-                {#if downloading && selected}
-                  <span>กำลังโหลด…</span>
-                {:else}
-                  <Icon name="download" size={13} strokeWidth={2} />
-                  <span>โหลด</span>
-                {/if}
+                <Icon name="download" size={14} />
+                <span>{downloading && active ? `${stt.download?.pct ?? 0}%` : 'โหลด'}</span>
               </button>
             {/if}
           </div>
-        {/each}
+        </div>
+      {/each}
+    </div>
+
+    <footer class="dialog-footer">
+      <div class="credit-info">
+        {#if selectedModel.credit}
+          <span>โมเดลโดย</span>
+          <a href={selectedModel.credit.url} target="_blank" rel="noopener noreferrer">
+            {selectedModel.credit.name}
+          </a>
+          <span aria-hidden="true">·</span>
+          <span>{selectedModel.credit.license}</span>
+        {:else}
+          <span>ข้อมูลแคชจะถูกเก็บไว้เฉพาะในเบราว์เซอร์ของคุณ</span>
+        {/if}
       </div>
 
-      <p class="credit">
-        โมเดลโดย <a href={selectedModel.credit.url} target="_blank" rel="noreferrer">{selectedModel.credit.name}</a>
-        · สัญญาอนุญาต {selectedModel.credit.license}
-      </p>
-    </div>
-  {/if}
-</div>
+      <button type="button" data-variant="primary" data-size="sm" onclick={closeModal}>
+        เสร็จสิ้น
+      </button>
+    </footer>
+  </div>
+</dialog>
 
 <style>
   .picker {
     display: grid;
-    gap: 10px;
+    gap: 8px;
   }
 
+  .picker-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .field-label {
+    font-size: var(--font-size-body);
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .cache-summary {
+    font-size: var(--font-size-caption);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Inline combobox trigger bar */
   .model-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    flex-wrap: wrap;
     padding: 12px 14px;
     border-radius: var(--radius-md);
-    background: var(--surface-2);
-    border: 1px solid var(--border);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    box-shadow: var(--shadow-xs);
+    transition: border-color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard);
+  }
+
+  .model-bar:hover:not(.busy) {
+    border-color: var(--text);
+  }
+
+  .model-bar.ready {
+    border-color: var(--border-strong);
+  }
+
+  .bar-left {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .status-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: var(--border-strong);
+  }
+
+  .status-dot.ready {
+    background: var(--dot-green);
+    box-shadow: 0 0 0 3px var(--success-bg);
+  }
+
+  .status-dot.cached {
+    background: var(--dot-green);
   }
 
   .bar-info {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-  }
-
-  .bar-text {
     display: grid;
     gap: 2px;
     min-width: 0;
   }
 
-  .bar-title {
+  .bar-title-line {
     display: flex;
     align-items: center;
     gap: 7px;
@@ -306,214 +417,302 @@
   }
 
   .bar-name {
-    font-size: 0.92rem;
-    font-weight: 600;
+    font-size: 14.5px;
+    font-weight: 650;
     color: var(--text);
+    line-height: 1.3;
   }
 
-  .bar-sub {
-    font-size: 0.8rem;
-    color: var(--muted);
+  .bar-meta {
+    font-size: var(--font-size-caption);
+    color: var(--text-2);
     font-variant-numeric: tabular-nums;
+    line-height: 1.35;
   }
 
   .bar-actions {
     display: flex;
     align-items: center;
     gap: 8px;
-    flex-wrap: wrap;
+    flex-shrink: 0;
   }
 
-  .chev {
-    display: inline-flex;
-    transition: transform var(--duration-fast) var(--ease-standard);
-  }
-
-  .chev.open {
-    transform: rotate(180deg);
-  }
-
-  .rec {
-    height: 20px;
-    padding: 0 8px;
-    font-size: var(--font-size-xs);
+  .bar-btn {
+    min-height: 34px;
+    padding: 0 12px;
+    border-radius: var(--radius-pill);
+    font-size: var(--font-size-caption);
     font-weight: 600;
-  }
-
-  .status-box {
-    display: grid;
-    gap: 8px;
-    padding: 12px 14px;
-    border-radius: var(--radius-sm);
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-  }
-
-  .status-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    font-size: 0.84rem;
-  }
-
-  .status-label {
-    color: var(--text-2);
-    font-weight: 500;
-  }
-
-  .status-bytes {
-    color: var(--text);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .drawer {
-    display: grid;
-    gap: 8px;
-    padding: 10px;
-    border-radius: var(--radius-md);
-    border: 1px solid var(--border);
-    background: var(--surface-2);
-  }
-
-  .drawer-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    flex-wrap: wrap;
-    padding: 2px 4px;
-  }
-
-  .cache-summary {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 0.8rem;
-    font-weight: 500;
-    color: var(--text-2);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .filters {
-    display: inline-flex;
-    align-items: center;
     gap: 6px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-2);
+    color: var(--text);
   }
 
-  .filter-btn {
-    height: var(--size-element-xs);
-    padding: 0 10px;
-    font-size: var(--font-size-xs);
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
+  .bar-btn:hover:not(:disabled) {
+    background: var(--surface-3);
+    border-color: var(--text);
   }
 
-  .filter-btn[aria-pressed='true'] {
+  .bar-btn.download {
     background: var(--accent);
     border-color: var(--accent);
     color: var(--on-accent);
   }
 
-  .filter-btn[aria-pressed='true']:hover {
+  .bar-btn.download:hover:not(:disabled) {
     background: var(--accent-hover);
     border-color: var(--accent-hover);
   }
 
-  .model-list {
-    max-height: 400px;
-    overflow: auto;
+  .badge-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+
+  /* Native modal dialog */
+  .model-dialog {
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background: var(--surface);
+    color: var(--text);
+    width: min(680px, calc(100vw - 24px));
+    max-height: min(82vh, 720px);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.18), 0 4px 16px rgba(0, 0, 0, 0.08);
+    overflow: hidden;
+  }
+
+  .model-dialog::backdrop {
+    background: rgba(15, 15, 20, 0.45);
+    backdrop-filter: blur(4px);
+  }
+
+  .dialog-shell {
+    display: flex;
+    flex-direction: column;
+    max-height: min(82vh, 720px);
+  }
+
+  .dialog-header {
+    flex-shrink: 0;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px 20px 14px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .dialog-title-group {
+    display: grid;
+    gap: 3px;
+  }
+
+  .dialog-header h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    color: var(--text);
+  }
+
+  .dialog-sub {
+    margin: 0;
+    font-size: var(--font-size-caption);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .close-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text-2);
+    flex-shrink: 0;
+  }
+
+  .close-btn:hover {
+    background: var(--surface-3);
+    color: var(--text);
+  }
+
+  .dialog-toolbar {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 20px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+
+  .filter-tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px;
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+
+  .tab {
+    min-height: 28px;
+    padding: 0 11px;
+    border-radius: var(--radius-pill);
+    border: 0;
+    background: transparent;
+    color: var(--text-2);
+    font-size: var(--font-size-caption);
+    font-weight: 500;
+  }
+
+  .tab:hover:not(:disabled) {
+    color: var(--text);
+  }
+
+  .tab.active {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  .storage-pill {
+    font-size: var(--font-size-caption);
+    color: var(--text-2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dl-bar {
+    flex-shrink: 0;
     display: grid;
     gap: 6px;
+    padding: 10px 20px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .dl-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: var(--font-size-caption);
+    color: var(--text-2);
+  }
+
+  .dl-file {
+    color: var(--muted);
+  }
+
+  .dl-pct {
+    font-weight: 700;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dl-track {
+    height: 4px;
+    border-radius: var(--radius-pill);
+    background: var(--border);
+    overflow: hidden;
+  }
+
+  .dl-fill {
+    height: 100%;
+    background: var(--accent);
+    transition: width 160ms ease;
+  }
+
+  /* Flat hairline-divided list */
+  .dialog-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--surface);
   }
 
   .model-row {
     display: flex;
     align-items: center;
-    gap: 8px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
-    background: var(--surface);
-    transition:
-      border-color var(--duration-fast) var(--ease-standard),
-      box-shadow var(--duration-fast) var(--ease-standard);
+    justify-content: space-between;
+    gap: 14px;
+    padding: 0 20px 0 0;
+    border-bottom: 1px solid var(--border);
+    transition: background-color var(--duration-fast) var(--ease-standard);
+  }
+
+  .model-row:last-child {
+    border-bottom: 0;
   }
 
   .model-row:hover {
-    border-color: var(--border-strong);
+    background: var(--surface-2);
   }
 
-  .model-row.selected {
-    border-color: var(--accent);
-    box-shadow: var(--shadow-xs);
+  .model-row.active {
+    background: var(--accent-soft);
+    box-shadow: inset 3px 0 0 var(--accent);
   }
 
-  .row-select {
+  .row-main {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
     flex: 1;
     min-width: 0;
-    height: auto;
-    white-space: normal;
-    border: none;
-    border-radius: var(--radius-sm);
+    padding: 14px 12px 14px 20px;
+    border: 0;
+    border-radius: 0;
     background: transparent;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 12px 14px;
-    color: var(--text);
     text-align: left;
+    justify-content: flex-start;
     font-weight: 400;
   }
 
-  .row-select:hover:not(:disabled) {
+  .row-main:hover:not(:disabled) {
     background: transparent;
   }
 
-  .row-select:focus-visible {
-    outline-offset: -2px;
-  }
-
-  .row-left {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    min-width: 0;
-  }
-
-  .radio {
-    margin-top: 3px;
-    width: 16px;
-    height: 16px;
+  .radio-dot {
+    width: 17px;
+    height: 17px;
     border-radius: 50%;
-    border: 1.5px solid var(--border-strong);
-    background: var(--surface);
-    display: inline-grid;
-    place-items: center;
+    border: 1.7px solid var(--border-strong);
+    margin-top: 2px;
     flex-shrink: 0;
-    transition: border-color var(--duration-fast) var(--ease-standard);
+    background: var(--surface);
+    position: relative;
   }
 
-  .radio.checked {
+  .radio-dot.checked {
     border-color: var(--accent);
-  }
-
-  .radio.checked::after {
-    content: '';
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
     background: var(--accent);
+    box-shadow: inset 0 0 0 3.5px var(--surface);
   }
 
-  .row-text {
+  .row-copy {
     display: grid;
-    gap: 2px;
+    gap: 3px;
     min-width: 0;
   }
 
-  .row-title {
+  .row-head {
     display: flex;
     align-items: center;
     gap: 7px;
@@ -521,93 +720,172 @@
   }
 
   .row-name {
-    font-size: 0.9rem;
-    font-weight: 600;
+    font-size: 14px;
+    font-weight: 650;
     color: var(--text);
   }
 
-  .row-desc {
-    font-size: 0.8rem;
-    line-height: 1.45;
-    color: var(--muted);
+  .selected-tag {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-2);
+    padding: 1px 7px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
   }
 
-  .row-pills {
+  .row-note {
+    font-size: var(--font-size-caption);
+    color: var(--text-2);
+    line-height: 1.45;
+  }
+
+  .row-meta {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 7px;
     flex-shrink: 0;
   }
 
-  .pill.cached {
-    background: var(--success-bg);
-    border-color: var(--success-border);
-    color: var(--success);
-  }
-
-  .delete-btn {
-    flex-shrink: 0;
-    height: var(--size-element-xs);
-    min-width: var(--size-element-xs);
-    padding: 0 7px;
-    margin-right: 10px;
-    border-color: var(--border);
+  .metric-chip,
+  .state-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: var(--radius-pill);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-2);
     background: var(--surface-2);
-    color: var(--muted);
-    font-size: var(--font-size-xs);
+    border: 1px solid var(--border);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
 
-  .delete-btn:hover:not(:disabled) {
-    background: var(--danger-bg);
-    border-color: var(--danger-border);
-    color: var(--danger);
-  }
-
-  .delete-btn.confirming {
-    padding: 0 10px;
-    background: var(--danger-bg);
-    border-color: var(--danger-border);
-    color: var(--danger);
+  .state-chip.cached {
+    color: var(--success);
+    background: var(--success-bg);
+    border-color: transparent;
     font-weight: 600;
   }
 
-  .download-btn {
-    flex-shrink: 0;
-    height: var(--size-element-xs);
-    padding: 0 10px;
-    margin-right: 10px;
-    border-color: var(--border-strong);
-    background: var(--surface);
-    color: var(--text);
-    font-size: var(--font-size-xs);
-    font-weight: 500;
+  .chip-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--dot-green);
   }
 
-  .download-btn:hover:not(:disabled) {
+  .row-action {
+    min-height: 30px;
+    padding: 0 10px;
+    border-radius: var(--radius-pill);
+    font-size: 12px;
+    font-weight: 600;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .row-action.dl {
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    color: var(--text);
+  }
+
+  .row-action.dl:hover:not(:disabled) {
     background: var(--accent);
     border-color: var(--accent);
     color: var(--on-accent);
   }
 
-  .credit {
-    margin: 2px 4px 2px;
-    font-size: var(--font-size-xs);
+  .row-action.danger {
+    padding: 0 8px;
+    background: transparent;
+    border: 1px solid transparent;
     color: var(--muted);
   }
 
-  .credit a {
+  .row-action.danger:hover:not(:disabled) {
+    color: var(--danger);
+    background: var(--danger-bg);
+    border-color: var(--danger-border);
+  }
+
+  .row-action.danger.confirming {
+    padding: 0 10px;
+    background: var(--danger);
+    border-color: var(--danger);
+    color: var(--on-accent);
+  }
+
+  .dialog-footer {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 20px;
+    border-top: 1px solid var(--border);
+    background: var(--surface-2);
+    flex-wrap: wrap;
+  }
+
+  .credit-info {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .credit-info a {
     color: var(--text-2);
+    text-decoration: underline;
     text-underline-offset: 2px;
   }
 
+  .credit-info a:hover {
+    color: var(--text);
+  }
+
   @media (max-width: 600px) {
-    .row-select {
+    .model-bar {
       flex-direction: column;
-      align-items: flex-start;
+      align-items: stretch;
     }
 
-    .row-pills {
-      padding-left: 26px;
+    .bar-actions {
+      justify-content: flex-end;
+    }
+
+    .model-dialog {
+      margin: auto auto 0;
+      width: 100vw;
+      max-width: 100vw;
+      max-height: 86vh;
+      border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+      border-bottom: 0;
+    }
+
+    .dialog-shell {
+      max-height: 86vh;
+    }
+
+    .model-row {
+      flex-direction: column;
+      align-items: stretch;
+      padding: 0;
+    }
+
+    .row-main {
+      padding: 13px 16px 6px;
+    }
+
+    .row-meta {
+      padding: 0 16px 13px 45px;
       flex-wrap: wrap;
     }
   }

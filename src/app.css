@@ -6,7 +6,7 @@
  */
 :root {
   /* Color (design.md §6 starter tokens) */
-  --bg: #ffffff;
+  --bg: #f7f7f9;
   --surface: #ffffff;
   --surface-2: #f7f7f8;
   --surface-3: #f0f0f2;
@@ -27,6 +27,9 @@
   --success: #15803d;
   --success-bg: #f0fdf4;
   --success-border: #dcfce7;
+  --warning: #92400e;
+  --warning-bg: #fffbeb;
+  --warning-border: #fde68a;
   --danger: #dc2626;
   --danger-bg: #fef2f2;
   --danger-border: #fee2e2;
@@ -95,7 +98,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0c0c0e;
+    --bg: #09090b;
     --surface: #131316;
     --surface-2: #1a1a1f;
     --surface-3: #24242b;
@@ -116,6 +119,9 @@
     --success: #4ade80;
     --success-bg: rgba(34, 197, 94, 0.12);
     --success-border: rgba(74, 222, 128, 0.24);
+    --warning: #fbbf24;
+    --warning-bg: rgba(245, 158, 11, 0.14);
+    --warning-border: rgba(251, 191, 36, 0.28);
     --danger: #f87171;
     --danger-bg: rgba(220, 38, 38, 0.14);
     --danger-border: rgba(248, 113, 113, 0.28);
