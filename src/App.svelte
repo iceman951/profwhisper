@@ -12,7 +12,7 @@
     <nav class="topbar-inner" aria-label="หลัก">
       <a class="brand" href="/">
         <Icon name="waveform" size={20} strokeWidth={2.2} />
-        <span class="brand-name">poorgpt</span>
+        <span class="brand-name">ProfWhisper</span>
       </a>
 
       {#if backend}
