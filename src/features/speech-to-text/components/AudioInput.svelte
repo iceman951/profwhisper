@@ -46,6 +46,7 @@
     const f = files?.[0]
     if (!f) return
     file = f
+    stt.picked = f
     duration = NaN
     void probeDuration(f).then((d) => {
       if (file === f) duration = d
@@ -195,7 +196,7 @@
   {:else}
     <p class="privacy inline">
       <Icon name="lock" size={13} />
-      <span>ประมวลผลในเครื่องคุณ 100%</span>
+      <span>ประมวลผลในเครื่องนี้</span>
     </p>
   {/if}
 

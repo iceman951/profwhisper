@@ -56,6 +56,8 @@ export class SpeechToText {
   download = $state({ loaded: 0, total: 0 })
 
   file = $state<File | null>(null)
+  /** The file now chosen in the upload box (may differ from `file`, the one transcribed). */
+  picked = $state.raw<File | null>(null)
   duration = $state(0)
   /** 0..1 while transcribing. */
   progress = $state(0)
@@ -77,10 +79,14 @@ export class SpeechToText {
   text = $state('')
   segments = $state<Segment[]>([])
 
+  /** Where this run started (0..1) and the time already spent before it, so a resumed run's estimate stays right. */
+  #progressBase = $state(0)
+  #elapsedBefore = $state(0)
+
   /** Estimated seconds left, once there's enough progress to guess. */
   etaSeconds = $derived(
-    this.phase === 'transcribing' && this.progress > 0.01 && this.elapsedMs > 5000
-      ? ((this.elapsedMs / 1000) * (1 - this.progress)) / this.progress
+    this.phase === 'transcribing' && this.progress - this.#progressBase > 0.01 && this.elapsedMs - this.#elapsedBefore > 5000
+      ? (((this.elapsedMs - this.#elapsedBefore) / 1000) * (1 - this.progress)) / (this.progress - this.#progressBase)
       : null,
   )
 
@@ -93,9 +99,18 @@ export class SpeechToText {
       this.deletingModelId !== null,
   )
 
+  /** Another file was chosen after the last run, so a stopped run can't be carried on. */
+  otherFilePicked = $derived(this.picked !== null && this.file !== null && !sameFile(this.picked, this.file))
+  /** A stopped run of the current file can carry on from where it stopped. */
+  canResume = $derived(
+    this.phase === 'done' && this.stopped && this.file !== null && this.modelReady && !this.otherFilePicked,
+  )
+
   #worker: Worker
   #startedAt = 0
   #pending: { file: File; language: string | null; boost: string[] } | null = null
+  /** Settings of the last run, for carrying on after a stop. */
+  #last: { language: string | null; boost: string[] } = { language: null, boost: [] }
   /** Shared stop flag the worker checks while it runs (needs cross-origin isolation, which _headers sets). */
   #stop = typeof SharedArrayBuffer !== 'undefined' && crossOriginIsolated ? new Int32Array(new SharedArrayBuffer(4)) : null
   #wakeLock: WakeLockSentinel | null = null
@@ -160,17 +175,28 @@ export class SpeechToText {
     this.#send({ type: 'load', modelId })
   }
 
-  async #runTranscribe(file: File, language: string | null, boost: string[]) {
-    this.text = ''
-    this.segments = []
+  /** Carry on a stopped run from the last finished section, adding to the transcript so far. */
+  async resume() {
+    if (!this.canResume || !this.file) return
+    await this.#runTranscribe(this.file, this.#last.language, this.#last.boost, this.doneSeconds)
+  }
+
+  async #runTranscribe(file: File, language: string | null, boost: string[], startAt = 0) {
+    this.#last = { language, boost }
+    if (startAt === 0) {
+      this.text = ''
+      this.segments = []
+      this.progress = 0
+      this.elapsedMs = 0
+      this.doneSeconds = 0
+      this.sectioned = false
+      this.levels = []
+    }
+    this.#progressBase = this.duration > 0 ? startAt / this.duration : 0
+    this.#elapsedBefore = this.elapsedMs
     this.previewText = ''
-    this.progress = 0
-    this.elapsedMs = 0
-    this.doneSeconds = 0
     this.stopped = false
     this.stopping = false
-    this.sectioned = false
-    this.levels = []
     this.phase = 'decoding'
     if (this.#stop) Atomics.store(this.#stop, 0, 0)
     void this.#keepAwake()
@@ -181,10 +207,10 @@ export class SpeechToText {
       try {
         const audio = await decodeAudioFile(file)
         this.duration = audio.length / SAMPLE_RATE
-        this.levels = levelsPerSecond(audio)
+        if (!this.levels.length) this.levels = levelsPerSecond(audio)
         this.#started()
         // Transfer (not copy) the samples to the worker.
-        this.#send({ type: 'transcribe', audio, language, ...boostField, stop: this.#stop }, [audio.buffer])
+        this.#send({ type: 'transcribe', audio, startAt, language, ...boostField, stop: this.#stop }, [audio.buffer])
         return
       } catch {
         // The browser can't decode it (or ran out of memory): let ffmpeg try, a section at a time.
@@ -192,7 +218,7 @@ export class SpeechToText {
     }
     this.sectioned = true
     if (Number.isFinite(duration)) this.duration = duration
-    this.#send({ type: 'transcribe-file', file, language, ...boostField, stop: this.#stop })
+    this.#send({ type: 'transcribe-file', file, startAt, language, ...boostField, stop: this.#stop })
   }
 
   /** Stop early. The worker finishes the step it is on and hands back what's transcribed so far. */
@@ -203,8 +229,10 @@ export class SpeechToText {
   }
 
   #started() {
+    if (this.phase === 'transcribing') return
     this.phase = 'transcribing'
-    this.#startedAt = performance.now()
+    // Time already spent on earlier runs of this file counts too.
+    this.#startedAt = performance.now() - this.#elapsedBefore
   }
 
   /** Keep the screen (and so the tab) awake during long runs. Best effort. */
@@ -263,7 +291,8 @@ export class SpeechToText {
         break
       case 'duration':
         this.duration = msg.seconds
-        this.levels = new Array<number>(Math.ceil(msg.seconds)).fill(NaN)
+        if (!this.levels.length) this.levels = new Array<number>(Math.ceil(msg.seconds)).fill(NaN)
+        this.#progressBase = this.doneSeconds / msg.seconds
         this.#started()
         break
       case 'levels': {
@@ -279,7 +308,7 @@ export class SpeechToText {
         this.elapsedMs = performance.now() - this.#startedAt
         break
       case 'section':
-        // Show finished sections right away; the final 'result' replaces them with the same thing.
+        // Finished sections build the transcript; on a resumed run they add to what was there.
         if (msg.text) this.text = this.text ? `${this.text}\n${msg.text}` : msg.text
         this.segments.push(...msg.segments)
         this.doneSeconds = msg.end
@@ -288,8 +317,7 @@ export class SpeechToText {
         this.elapsedMs = performance.now() - this.#startedAt
         break
       case 'result':
-        this.text = msg.text
-        this.segments = msg.segments
+        // The transcript was already built from 'section' messages (this run's result covers only this run).
         this.stopped = msg.stopped
         this.stopping = false
         if (!msg.stopped) {
@@ -321,4 +349,9 @@ export class SpeechToText {
   #send(msg: WorkerRequest, transfer: Transferable[] = []) {
     this.#worker.postMessage(msg, transfer)
   }
+}
+
+/** Same file picked again (a new File object for the same bytes on disk). */
+function sameFile(a: File, b: File) {
+  return a === b || (a.name === b.name && a.size === b.size && a.lastModified === b.lastModified)
 }

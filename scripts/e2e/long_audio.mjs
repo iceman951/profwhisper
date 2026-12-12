@@ -1,12 +1,12 @@
 // End-to-end check of long-file transcription in a real browser, the way a user does it.
-// Usage: node long_audio.mjs <app-url> <audio-file> <model-button-text> <out-dir> [stop-at-fraction]
+// Usage: node long_audio.mjs <app-url> <audio-file> <model-button-text> <out-dir> [stop-at-fraction] [resume]
 // Prints a JSON summary; saves screenshots + the .srt into <out-dir>. Needs `playwright` installed.
 import { execSync } from 'node:child_process'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
-const [url, audio, modelText, outDir, stopAt] = process.argv.slice(2)
+const [url, audio, modelText, outDir, stopAt, resume] = process.argv.slice(2)
 mkdirSync(outDir, { recursive: true })
 
 // Whole-browser memory (all Chromium processes), sampled from outside.
@@ -48,33 +48,58 @@ await page.screenshot({ path: `${outDir}/1-picked.png`, fullPage: true })
 const t1 = Date.now()
 await convert.click()
 const progress = page.locator('[role=progressbar][aria-label="กำลังแปลงเสียง"]')
-let shotMid = false
-let stopped = false
-let lastLog = 0
 const timeline = []
-for (;;) {
-  if (await page.getByRole('button', { name: /ดาวน์โหลด .txt/ }).isVisible()) break
-  if (await page.locator('[role=alert]').isVisible()) break
-  const pct = Number((await progress.getAttribute('aria-valuenow').catch(() => null)) ?? 0)
-  if (Date.now() - lastLog > 30_000) {
-    lastLog = Date.now()
-    const label = await page.locator('.progress-label').textContent().catch(() => '')
-    timeline.push({ s: Math.round((Date.now() - t1) / 1000), pct, memMB: sampleMem(), label: label?.replace(/\s+/g, ' ').trim() })
-    console.error(JSON.stringify(timeline.at(-1)))
+let shot = 2
+
+/** Poll until the run ends; optionally press stop once at `stopFrac`. */
+async function waitDone(stopFrac) {
+  let shotMid = false
+  let stopped = false
+  let lastLog = 0
+  await page.waitForTimeout(1500)
+  for (;;) {
+    if (await page.getByRole('button', { name: /ดาวน์โหลด .txt/ }).isVisible()) return
+    if (await page.locator('[role=alert]').isVisible()) return
+    const pct = Number((await progress.getAttribute('aria-valuenow').catch(() => null)) ?? 0)
+    if (Date.now() - lastLog > 30_000) {
+      lastLog = Date.now()
+      const label = await page.locator('.progress-label').textContent().catch(() => '')
+      timeline.push({ s: Math.round((Date.now() - t1) / 1000), pct, memMB: sampleMem(), label: label?.replace(/\s+/g, ' ').trim() })
+      console.error(JSON.stringify(timeline.at(-1)))
+    }
+    if (!shotMid && pct >= 20) {
+      shotMid = true
+      await page.screenshot({ path: `${outDir}/${shot++}-running.png`, fullPage: true })
+    }
+    if (stopFrac && !stopped && pct >= Number(stopFrac) * 100) {
+      stopped = true
+      await page.getByRole('button', { name: /หยุดและเก็บส่วนที่ถอดแล้ว/ }).click()
+    }
+    await page.waitForTimeout(1000)
   }
-  if (!shotMid && pct >= 20) {
-    shotMid = true
-    await page.screenshot({ path: `${outDir}/2-running.png`, fullPage: true })
+}
+
+await waitDone(stopAt)
+let stoppedSummary = null
+if (stopAt && resume) {
+  await page.screenshot({ path: `${outDir}/${shot++}-stopped.png`, fullPage: true })
+  const srtBtn = page.getByRole('button', { name: /ซับไตเติล .srt/ })
+  stoppedSummary = {
+    srtEnabled: await srtBtn.isEnabled(),
+    metrics: (await page.locator('.metrics').textContent())?.replace(/\s+/g, ' ').trim(),
+    resumeBar: (await page.locator('.resume-bar').textContent())?.replace(/\s+/g, ' ').trim(),
   }
-  if (stopAt && !stopped && pct >= Number(stopAt) * 100) {
-    stopped = true
-    await page.getByRole('button', { name: /หยุดและเก็บส่วนที่ถอดแล้ว/ }).click()
-    await page.screenshot({ path: `${outDir}/2b-stopping.png`, fullPage: true })
+  if (stoppedSummary.srtEnabled) {
+    const [dl] = await Promise.all([page.waitForEvent('download'), srtBtn.click()])
+    await dl.saveAs(`${outDir}/stopped.srt`)
+    stoppedSummary.cues = (readFileSync(`${outDir}/stopped.srt`, 'utf8').match(/-->/g) ?? []).length
   }
-  await page.waitForTimeout(1000)
+  console.error(JSON.stringify({ stoppedSummary }))
+  await page.getByRole('button', { name: /ทำต่อจาก/ }).click()
+  await waitDone(null)
 }
 const runMs = Date.now() - t1
-await page.screenshot({ path: `${outDir}/3-done.png`, fullPage: true })
+await page.screenshot({ path: `${outDir}/${shot++}-done.png`, fullPage: true })
 
 const alert = await page.locator('[role=alert]').textContent().catch(() => null)
 let srt = ''
@@ -98,6 +123,7 @@ const summary = {
   firstCue: times[0],
   lastCue: times.at(-1),
   monotonic,
+  stoppedSummary,
   metrics: metrics?.replace(/\s+/g, ' ').trim(),
   sample: srt.split('\n').slice(0, 12).join(' | '),
   errors: errors.slice(0, 5),

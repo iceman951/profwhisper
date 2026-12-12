@@ -15,6 +15,7 @@
     | 'clock'
     | 'refresh'
     | 'stop'
+    | 'play'
     | 'chevron-down'
     | 'trash'
     | 'x'
@@ -78,6 +79,8 @@
   {:else if name === 'clock'}
     <circle cx="12" cy="12" r="9.5" />
     <path d="M12 7v5l3.5 2" />
+  {:else if name === 'play'}
+    <path d="M8 5.5v13l10.5-6.5L8 5.5Z" />
   {:else if name === 'stop'}
     <rect x="6" y="6" width="12" height="12" rx="2" />
   {:else if name === 'refresh'}

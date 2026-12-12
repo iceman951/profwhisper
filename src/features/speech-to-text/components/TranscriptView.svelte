@@ -85,11 +85,7 @@
     {#if stt.stopped}
       <span class="pill">
         <Icon name="stop" size={13} />
-        <span>
-          {stt.sectioned
-            ? `หยุดก่อนจบ · ถอดได้ ${formatDuration(stt.doneSeconds)} จาก ${formatDuration(stt.duration)}`
-            : 'หยุดก่อนจบ'}
-        </span>
+        <span>{`หยุดก่อนจบ · ถอดได้ ${formatDuration(stt.doneSeconds)} จาก ${formatDuration(stt.duration)}`}</span>
       </span>
     {/if}
     <span class="pill">
@@ -107,6 +103,22 @@
       </span>
     {/if}
   </div>
+
+  {#if stt.stopped}
+    <div class="resume-bar">
+      <span>
+        {stt.otherFilePicked
+          ? `เลือกไฟล์ใหม่แล้ว · ทำต่อได้เมื่อเลือก ${stt.file?.name ?? 'ไฟล์เดิม'} อีกครั้ง`
+          : stt.doneSeconds > 0
+            ? `ยังเหลือเสียงอีก ${formatDuration(Math.max(stt.duration - stt.doneSeconds, 0))} ที่ยังไม่ได้ถอด`
+            : 'ยังไม่มีช่วงที่ถอดเสร็จ'}
+      </span>
+      <button type="button" data-size="sm" data-variant="primary" disabled={!stt.canResume} onclick={() => stt.resume()}>
+        <Icon name="play" size={13} />
+        <span>{`ทำต่อจาก ${formatDuration(stt.doneSeconds)}`}</span>
+      </button>
+    </div>
+  {/if}
 
   <div class="toolbar">
     <label class="switch">
@@ -234,6 +246,21 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
+  }
+
+  .resume-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    font-size: 0.86rem;
+    color: var(--text-2);
+    font-variant-numeric: tabular-nums;
   }
 
   .toolbar {

@@ -16,8 +16,8 @@
   <header class="hero">
     <div class="hero-copy">
       <h1>แปลงเสียงพูดเป็นข้อความ</h1>
-      <p class="subtitle">ถอดเสียงภาษาไทยด้วยโมเดลแบบเปิดที่ดีที่สุด บนเบราว์เซอร์ของคุณเอง</p>
-      <p class="trust-line">ฟรี ไม่ต้องสมัคร · ไม่ส่งไฟล์ออกนอกเครื่อง · ส่งออก .txt / .srt / .vtt</p>
+      <p class="subtitle">ถอดเสียงภาษาไทยด้วยโมเดลแบบเปิด บนเบราว์เซอร์ของคุณเอง</p>
+      <p class="trust-line">ไฟล์ไม่ถูกส่งออกนอกเครื่อง · ส่งออก .txt / .srt / .vtt</p>
     </div>
 
     <div class="hero-art" aria-hidden="true">
@@ -40,7 +40,9 @@
     <section class="card" aria-label="ผลลัพธ์">
       <div class="result-head">
         <h2>ผลลัพธ์</h2>
-        {#if stt.phase === 'done'}
+        {#if stt.phase === 'done' && stt.stopped}
+          <span class="pill" data-variant="neutral">หยุดแล้ว</span>
+        {:else if stt.phase === 'done'}
           <span class="pill">
             <span class="dot" aria-hidden="true"></span>
             <span>เสร็จแล้ว</span>

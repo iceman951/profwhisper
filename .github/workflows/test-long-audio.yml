@@ -13,6 +13,9 @@ on:
       stop_at:
         description: Press stop at this fraction (0-1); empty = run to the end
         default: ''
+      resume:
+        description: After stopping, press "carry on" and run to the end (resume / empty)
+        default: ''
 
 permissions:
   contents: read
@@ -53,7 +56,7 @@ jobs:
         run: |
           npx vite preview --port 4173 --strictPort &
           sleep 3
-          node scripts/e2e/long_audio.mjs http://localhost:4173/ /tmp/audio/long.mp3 "${{ inputs.model }}" /tmp/out "${{ inputs.stop_at }}"
+          node scripts/e2e/long_audio.mjs http://localhost:4173/ /tmp/audio/long.mp3 "${{ inputs.model }}" /tmp/out "${{ inputs.stop_at }}" "${{ inputs.resume }}"
       - name: Print screenshots (base64, for viewing without artifact access)
         if: always()
         run: |

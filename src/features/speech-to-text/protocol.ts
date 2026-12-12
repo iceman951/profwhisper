@@ -15,10 +15,10 @@ export type WorkerRequest =
   | { type: 'check-cache'; modelIds: string[] }
   | { type: 'load'; modelId: string }
   | { type: 'delete-cache'; modelId: string }
-  /** Short recordings: the page already decoded the whole file. `boost` = words to favour. */
-  | { type: 'transcribe'; audio: Float32Array; language: string | null; boost?: string[]; stop: Int32Array | null }
+  /** Short recordings: the page already decoded the whole file. `startAt` (s) carries on a stopped run; `boost` = words to favour. */
+  | { type: 'transcribe'; audio: Float32Array; startAt: number; language: string | null; boost?: string[]; stop: Int32Array | null }
   /** Long recordings: the worker decodes and transcribes a few minutes at a time. */
-  | { type: 'transcribe-file'; file: File; language: string | null; boost?: string[]; stop: Int32Array | null }
+  | { type: 'transcribe-file'; file: File; startAt: number; language: string | null; boost?: string[]; stop: Int32Array | null }
 
 /** Messages the worker sends back. */
 export type WorkerResponse =
@@ -27,13 +27,13 @@ export type WorkerResponse =
   | { type: 'download'; loaded: number; total: number }
   | { type: 'ready'; modelId: string }
   | { type: 'deleted'; modelId: string }
-  /** Long recordings: the file is open and this long (seconds); sections follow. */
+  /** The audio is ready and this long (seconds); sections follow. */
   | { type: 'duration'; seconds: number }
   /** Long recordings: loudness of each second from `start` (seconds), sent as each section is read. */
   | { type: 'levels'; start: number; values: number[] }
   /** `text` previews the section being worked on; `progress` (0..1) covers the whole file. */
   | { type: 'partial'; text: string; progress: number }
-  /** Long recordings: one finished section, times already relative to the start of the file. */
+  /** One finished section, times already relative to the start of the file. */
   | { type: 'section'; text: string; segments: Segment[]; end: number }
   /** The whole transcript. `stopped` = the user stopped early and this is what was done by then. */
   | { type: 'result'; text: string; segments: Segment[]; stopped: boolean }

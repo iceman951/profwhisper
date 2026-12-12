@@ -21,6 +21,8 @@
   const selectedReady = $derived(stt.modelReady)
   const cachedModels = $derived(STT_MODELS.filter((m) => stt.cachedModelIds.includes(m.id)))
   const cachedTotalMB = $derived(cachedModels.reduce((sum, m) => sum + m.sizeMB[backend], 0))
+  const dlPct = $derived(stt.download.total > 0 ? Math.round((stt.download.loaded / stt.download.total) * 100) : 0)
+  const CER_TITLE = 'อัตราตัวอักษรผิด (CER) จาก Thai ASR Leaderboard แบบ Offline ไม่รวมชุดภาษาอีสาน ยิ่งน้อยยิ่งแม่น'
   const visibleModels = $derived(filter === 'cached' && cachedModels.length > 0 ? cachedModels : STT_MODELS)
 
   function clearConfirm() {
@@ -101,8 +103,8 @@
       <div class="bar-info">
         <div class="bar-title-line">
           <span class="bar-name">{selectedModel.name}</span>
-          {#if selectedModel.badge}
-            <span class="badge-chip">{selectedModel.badge}</span>
+          {#if selectedModel.recommended}
+            <span class="badge-chip">แนะนำ</span>
           {/if}
         </div>
         <span class="bar-meta">
@@ -113,7 +115,7 @@
           {:else}
             ยังไม่โหลด
           {/if}
-          · ~{selectedModel.sizeMB[backend]} MB · ผิด {selectedModel.wer}
+          · ~{selectedModel.sizeMB[backend]} MB · <span title={CER_TITLE}>ผิด {selectedModel.cer.toFixed(1)}%</span>
         </span>
       </div>
     </div>
@@ -209,14 +211,11 @@
         <div class="dl-top">
           <span>
             กำลังดาวน์โหลด {selectedModel.name}
-            {#if stt.download.file}
-              <span class="dl-file">· {stt.download.file}</span>
-            {/if}
           </span>
-          <span class="dl-pct">{stt.download.pct}%</span>
+          <span class="dl-pct">{dlPct}%</span>
         </div>
         <div class="dl-track">
-          <div class="dl-fill" style:width="{stt.download.pct}%"></div>
+          <div class="dl-fill" style:width="{dlPct}%"></div>
         </div>
       </div>
     {/if}
@@ -243,19 +242,19 @@
             <span class="row-copy">
               <span class="row-head">
                 <span class="row-name">{m.name}</span>
-                {#if m.badge}
-                  <span class="badge-chip">{m.badge}</span>
+                {#if m.recommended}
+                  <span class="badge-chip">แนะนำ</span>
                 {/if}
                 {#if active}
                   <span class="selected-tag">ที่เลือก</span>
                 {/if}
               </span>
-              <span class="row-note">{m.note}</span>
+              <span class="row-note">{m.description}</span>
             </span>
           </button>
 
           <div class="row-meta">
-            <span class="metric-chip" title="อัตราคำผิดพลาดเฉลี่ยบนภาษาไทย">ผิด {m.wer}</span>
+            <span class="metric-chip" title={CER_TITLE}>ผิด {m.cer.toFixed(1)}%</span>
 
             {#if loaded}
               <span class="state-chip cached" title="พร้อมใช้ในหน่วยความจำ">
@@ -301,7 +300,7 @@
                 }}
               >
                 <Icon name="download" size={14} />
-                <span>{downloading && active ? `${stt.download?.pct ?? 0}%` : 'โหลด'}</span>
+                <span>{downloading && active ? `${dlPct}%` : 'โหลด'}</span>
               </button>
             {/if}
           </div>
@@ -615,10 +614,6 @@
     color: var(--text-2);
   }
 
-  .dl-file {
-    color: var(--muted);
-  }
-
   .dl-pct {
     font-weight: 700;
     color: var(--text);
@@ -677,6 +672,9 @@
     flex: 1;
     min-width: 0;
     padding: 14px 12px 14px 20px;
+    /* It's a <button>: undo the global fixed pill height and no-wrap so the description sits inside the row. */
+    height: auto;
+    white-space: normal;
     border: 0;
     border-radius: 0;
     background: transparent;
@@ -739,6 +737,11 @@
     font-size: var(--font-size-caption);
     color: var(--text-2);
     line-height: 1.45;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 
   .row-meta {
