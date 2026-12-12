@@ -1,0 +1,101 @@
+# Convert a Whisper-based checkpoint on the Hugging Face Hub into a browser-ready (transformers.js) ONNX repo.
+# Run it from the Actions tab. Uploading needs the HF_TOKEN repository secret (a write token).
+name: Convert Whisper model to ONNX
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_model:
+        description: Hugging Face model id to convert
+        default: iapp/OpenThai2.1-ASR-Offline-20261212
+        required: true
+      target_repo:
+        description: Hugging Face repo to upload to (e.g. your-hf-user/OpenThai2.1-ASR-Offline-ONNX). Leave empty to only convert and test.
+        required: false
+      compare_pytorch:
+        description: Also transcribe with the original PyTorch model for comparison
+        type: boolean
+        default: true
+  # Convert + test (no upload) when the conversion scripts change in a PR.
+  pull_request:
+    paths:
+      - scripts/convert/**
+      - .github/workflows/convert-whisper.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      SOURCE_MODEL: ${{ inputs.source_model || 'iapp/OpenThai2.1-ASR-Offline-20261212' }}
+    defaults:
+      run:
+        working-directory: scripts/convert
+    steps:
+      # actions/checkout can't fetch from SHA-256 repositories yet, so clone with plain git.
+      - name: Checkout
+        working-directory: /
+        env:
+          REF: ${{ github.head_ref || github.ref_name }}
+        run: |
+          rm -rf "$GITHUB_WORKSPACE" && mkdir -p "$GITHUB_WORKSPACE"
+          git clone --depth 1 --branch "$REF" "https://github.com/${{ github.repository }}" "$GITHUB_WORKSPACE"
+
+      - name: Free disk space
+        working-directory: /
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install
+        run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          pip install "optimum-onnx[onnxruntime]" onnx onnx-ir huggingface_hub soundfile librosa
+          npm init -y >/dev/null && npm install --no-save @huggingface/transformers@^4.3.2
+          pip list | grep -Ei "^(torch|transformers|optimum|onnx|onnxruntime) "
+
+      - name: Fetch Thai test audio
+        run: |
+          set -o pipefail
+          mkdir -p samples
+          python fetch_sample.py samples | tee samples/reference.txt
+
+      - name: Export + quantize
+        run: python whisper_to_onnx.py --model "$SOURCE_MODEL" --out models/converted
+
+      - name: Smoke test q4 (same code path as the app)
+        run: |
+          node smoke_test.mjs models converted samples/sample0.f32 q4
+          node smoke_test.mjs models converted samples/all.f32 q4
+
+      - name: Smoke test fp32 (reference ONNX)
+        run: node smoke_test.mjs models converted samples/sample0.f32 fp32
+
+      - name: Original PyTorch model
+        if: github.event_name == 'pull_request' || inputs.compare_pytorch
+        run: python reference.py "$SOURCE_MODEL" samples/sample0.f32
+
+      - name: Upload to Hugging Face
+        # PR runs upload to <hf-user>/<default name> once all tests above pass.
+        if: github.event_name == 'pull_request' || inputs.target_repo != ''
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          TARGET_REPO: ${{ inputs.target_repo }}
+        run: |
+          test -n "$HF_TOKEN" || { echo "::error::Add a HF_TOKEN repository secret (write access) to upload"; exit 1; }
+          python upload.py models/converted "$SOURCE_MODEL" "$TARGET_REPO"

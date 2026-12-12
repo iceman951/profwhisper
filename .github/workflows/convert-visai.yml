@@ -1,0 +1,89 @@
+# Prepare VISAI OpenSpeech (CTC / Flash mode) for the browser: quantize the ONNX encoder, build vocab.json,
+# test the app's CTC engine against the Python reference, and optionally upload to the Hub (HF_TOKEN secret).
+name: Convert VISAI OpenSpeech for the web
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_model:
+        description: Hugging Face model id
+        default: VISAI-AI/visai-openspeech-offline-flash-preview
+        required: true
+      target_repo:
+        description: Hugging Face repo to upload to. Leave empty to only convert and test.
+        required: false
+  pull_request:
+    paths:
+      - scripts/convert/visai_*.py
+      - scripts/convert/test_ctc.mts
+      - src/features/speech-to-text/engines/ctc.ts
+      - .github/workflows/convert-visai.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      SOURCE_MODEL: ${{ inputs.source_model || 'VISAI-AI/visai-openspeech-offline-flash-preview' }}
+    defaults:
+      run:
+        working-directory: scripts/convert
+    steps:
+      # actions/checkout can't fetch from SHA-256 repositories yet, so clone with plain git.
+      - name: Checkout
+        working-directory: /
+        env:
+          REF: ${{ github.head_ref || github.ref_name }}
+        run: |
+          rm -rf "$GITHUB_WORKSPACE" && mkdir -p "$GITHUB_WORKSPACE"
+          git clone --depth 1 --branch "$REF" "https://github.com/${{ github.repository }}" "$GITHUB_WORKSPACE"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install
+        run: |
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          pip install onnx onnx-ir onnxruntime sentencepiece huggingface_hub
+          npm init -y >/dev/null && npm install --no-save onnxruntime-node
+
+      - name: Fetch Thai test audio
+        run: |
+          set -o pipefail
+          mkdir -p samples
+          python fetch_sample.py samples | tee samples/reference.txt
+
+      - name: Quantize + vocab
+        run: python visai_to_web.py --model "$SOURCE_MODEL" --out models/visai
+
+      - name: Python reference (fp32)
+        run: python visai_reference.py models/visai samples/sample0.f32
+
+      - name: App CTC engine (fp32, q8, q4)
+        run: |
+          REF0="$(sed -n 1p samples/reference.txt)"
+          for f in encoder_ctc.onnx encoder_ctc_q8.onnx encoder_ctc_q4.onnx; do
+            node --experimental-strip-types test_ctc.mts models/visai "$f" samples/sample0.f32 "$REF0"
+          done
+          node --experimental-strip-types test_ctc.mts models/visai encoder_ctc_q4.onnx samples/all.f32
+
+      - name: Upload to Hugging Face
+        # PR runs upload to <hf-user>/<default name> once all tests above pass.
+        if: github.event_name == 'pull_request' || inputs.target_repo != ''
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          TARGET_REPO: ${{ inputs.target_repo }}
+        run: |
+          test -n "$HF_TOKEN" || { echo "::error::Add a HF_TOKEN repository secret (write access) to upload"; exit 1; }
+          python visai_upload.py models/visai "$SOURCE_MODEL" "$TARGET_REPO"
