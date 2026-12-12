@@ -28,8 +28,8 @@ ONNX export of [{source}](https://huggingface.co/{source}) (FastConformer RNN-T)
 - `onnx/joiner.onnx`: `enc` + `dec` -> `logits` (last id is blank). Greedy decoding runs in JavaScript.
 - `vocab.json`: SentencePiece pieces and decoding constants.
 
-Licensed by NVIDIA Corporation under the NVIDIA Open Model License. Original model by NECTEC; see `LICENSE`,
-`NOTICE` and the original model card (`SOURCE_README.md`).
+Licensed by NVIDIA Corporation under the NVIDIA Open Model License (link above). Original model by NECTEC; the
+original model card is kept as `SOURCE_README.md`.
 """, encoding="utf-8")
 api = HfApi()
 api.create_repo(target, repo_type="model", exist_ok=True)
