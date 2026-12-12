@@ -30,7 +30,10 @@ page.on('pageerror', (e) => errors.push(String(e).slice(0, 500)))
 
 await page.goto(url)
 const t0 = Date.now()
-await page.getByRole('radio', { name: new RegExp(modelText) }).first().click()
+const radio = page.getByRole('radio', { name: new RegExp(modelText) }).first()
+// The picker may be collapsed behind a "change model" button.
+if (!(await radio.isVisible())) await page.getByRole('button', { name: /เปลี่ยนโมเดล/ }).click()
+await radio.click()
 await page.getByRole('button', { name: 'แปลงเป็นข้อความ' }).waitFor()
 await page.locator('input[type=file]').setInputFiles(audio)
 const convert = page.getByRole('button', { name: 'แปลงเป็นข้อความ' })
