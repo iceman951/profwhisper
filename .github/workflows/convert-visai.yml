@@ -22,6 +22,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   convert:
     runs-on: ubuntu-latest
@@ -50,11 +54,13 @@ jobs:
 
       - name: Install
         run: |
-          pip install onnx onnxruntime sentencepiece huggingface_hub
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          pip install onnx onnx-ir onnxruntime sentencepiece huggingface_hub
           npm init -y >/dev/null && npm install --no-save onnxruntime-node
 
       - name: Fetch Thai test audio
         run: |
+          set -o pipefail
           mkdir -p samples
           python fetch_sample.py samples | tee samples/reference.txt
 

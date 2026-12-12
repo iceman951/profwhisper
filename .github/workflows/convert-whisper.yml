@@ -25,6 +25,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   convert:
     runs-on: ubuntu-latest
@@ -60,12 +64,14 @@ jobs:
       - name: Install
         run: |
           pip install --index-url https://download.pytorch.org/whl/cpu torch
-          pip install "optimum-onnx[onnxruntime]" onnx huggingface_hub soundfile librosa
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          pip install "optimum-onnx[onnxruntime]" onnx onnx-ir huggingface_hub soundfile librosa
           npm init -y >/dev/null && npm install --no-save @huggingface/transformers@^4.3.2
           pip list | grep -Ei "^(torch|transformers|optimum|onnx|onnxruntime) "
 
       - name: Fetch Thai test audio
         run: |
+          set -o pipefail
           mkdir -p samples
           python fetch_sample.py samples | tee samples/reference.txt
 
