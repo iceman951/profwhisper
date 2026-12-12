@@ -8,8 +8,14 @@ import { isOnnxCached, loadCtc, loadRnnt } from './engines/onnx-web'
 import { isPaxaCached, loadPaxa } from './engines/paxa'
 import type { Engine } from './engines/types'
 import { isWhisperCached, loadWhisper } from './engines/whisper'
+import { SAMPLE_RATE } from './audio'
+import { LongAudio, quietCut } from './long-audio'
 import { findModel } from './models'
-import type { WorkerRequest, WorkerResponse } from './protocol'
+import type { Segment, WorkerRequest, WorkerResponse } from './protocol'
+
+/** Long files are transcribed in sections of about this many seconds (cut at the quietest spot in the next SEARCH_S). */
+const SECTION_S = 300
+const SEARCH_S = 20
 
 let backendPromise: Promise<Backend> | null = null
 let current: { modelId: string; engine: Engine } | null = null
@@ -64,12 +70,67 @@ async function load(modelId: string) {
   post({ type: 'ready', modelId })
 }
 
-async function transcribe(audio: Float32Array, language: string | null) {
+/** Thrown from a progress callback to abandon the current run when the user presses stop. */
+class Stopped extends Error {}
+
+const isStopped = (stop: Int32Array | null) => stop !== null && Atomics.load(stop, 0) === 1
+
+async function transcribe(audio: Float32Array, language: string | null, stop: Int32Array | null) {
   if (!current) throw new Error('ยังไม่ได้โหลดโมเดล')
-  const result = await current.engine.transcribe(audio, language, (text, progress) =>
-    post({ type: 'partial', text, progress }),
-  )
-  post({ type: 'result', ...result })
+  let preview = ''
+  try {
+    const result = await current.engine.transcribe(audio, language, (text, progress) => {
+      if (isStopped(stop)) throw new Stopped()
+      preview = text
+      post({ type: 'partial', text, progress })
+    })
+    post({ type: 'result', ...result, stopped: false })
+  } catch (err) {
+    if (!(err instanceof Stopped)) throw err
+    post({ type: 'result', text: preview, segments: [], stopped: true })
+  }
+}
+
+/** Long recordings: decode + transcribe one section at a time, so memory stays the same for 10 minutes or 6 hours. */
+async function transcribeFile(file: File, language: string | null, stop: Int32Array | null) {
+  if (!current) throw new Error('ยังไม่ได้โหลดโมเดล')
+  const { engine } = current
+  const audio = await LongAudio.open(file)
+  const { duration } = audio
+  post({ type: 'duration', seconds: duration })
+
+  const texts: string[] = []
+  const segments: Segment[] = []
+  try {
+    for (let start = 0; start < duration - 0.05 && !isStopped(stop); ) {
+      const samples = audio.read(start, SECTION_S + SEARCH_S)
+      if (samples.length < SAMPLE_RATE / 10) break
+      const last = start + SECTION_S + SEARCH_S >= duration - 0.05
+      const cut = last ? samples.length : quietCut(samples, SECTION_S * SAMPLE_RATE)
+      const length = cut / SAMPLE_RATE
+
+      const result = await engine.transcribe(samples.subarray(0, cut), language, (text, progress) => {
+        if (isStopped(stop)) throw new Stopped()
+        post({ type: 'partial', text, progress: Math.min((start + progress * length) / duration, 1) })
+      })
+      const shifted = result.segments.map((s) => ({
+        start: s.start + start,
+        end: (s.end ?? length) + start,
+        text: s.text,
+      }))
+      const text = result.text.trim()
+      if (text) texts.push(text)
+      segments.push(...shifted)
+      start += length
+      post({ type: 'section', text, segments: shifted, end: start })
+      if (last) break
+    }
+  } catch (err) {
+    if (!(err instanceof Stopped)) throw err
+  } finally {
+    audio.close()
+  }
+  post({ type: 'result', text: texts.join('\n'), segments, stopped: isStopped(stop) })
 }
 
 self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
@@ -77,7 +138,8 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   try {
     if (msg.type === 'check-cache') await checkCache(msg.modelIds)
     else if (msg.type === 'load') await load(msg.modelId)
-    else if (msg.type === 'transcribe') await transcribe(msg.audio, msg.language)
+    else if (msg.type === 'transcribe') await transcribe(msg.audio, msg.language, msg.stop)
+    else if (msg.type === 'transcribe-file') await transcribeFile(msg.file, msg.language, msg.stop)
   } catch (err) {
     console.error(err)
     post({ type: 'error', message: err instanceof Error ? err.message : String(err) })

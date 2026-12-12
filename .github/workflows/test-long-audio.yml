@@ -1,0 +1,62 @@
+# Transcribe a multi-hour recording in headless Chromium with the built app, end to end, and record memory + time.
+name: Test long audio
+
+on:
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: Length of the test recording in hours
+        default: '6'
+      model:
+        description: Text on the model button to pick
+        default: VISAI
+      stop_at:
+        description: Press stop at this fraction (0-1); empty = run to the end
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Checkout
+        working-directory: /
+        run: |
+          rm -rf "$GITHUB_WORKSPACE" && mkdir -p "$GITHUB_WORKSPACE"
+          git clone --depth 1 --branch "${{ github.ref_name }}" "https://github.com/${{ github.repository }}" "$GITHUB_WORKSPACE"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install
+        run: |
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          npm ci
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Build
+        run: npm run build
+      - name: Make a long Thai recording (FLEURS clips with pauses, looped)
+        run: |
+          mkdir -p /tmp/audio
+          python scripts/convert/fetch_sample.py /tmp/audio
+          ffmpeg -v error -f f32le -ar 16000 -ac 1 -i /tmp/audio/all.f32 -af apad=pad_dur=3 -ar 44100 -ac 2 /tmp/audio/clip.wav
+          ffmpeg -v error -stream_loop -1 -i /tmp/audio/clip.wav -t "$(python -c "print(int(float('${{ inputs.hours }}') * 3600))")" -c:a libmp3lame -b:a 64k /tmp/audio/long.mp3
+          ls -la /tmp/audio
+          ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 /tmp/audio/long.mp3
+      - name: Transcribe in the browser
+        run: |
+          npx vite preview --port 4173 --strictPort &
+          sleep 3
+          node scripts/e2e/long_audio.mjs http://localhost:4173/ /tmp/audio/long.mp3 "${{ inputs.model }}" /tmp/out "${{ inputs.stop_at }}"
+      - name: Keep screenshots + transcript
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: long-audio-${{ inputs.hours }}h
+          path: /tmp/out

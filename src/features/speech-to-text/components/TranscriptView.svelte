@@ -12,7 +12,27 @@
   let copied = $state(false)
 
   const name = $derived(baseName(stt.file?.name ?? 'transcript'))
-  const speed = $derived(stt.elapsedMs > 0 ? stt.duration / (stt.elapsedMs / 1000) : 0)
+  const covered = $derived(stt.stopped ? stt.doneSeconds : stt.duration)
+  const speed = $derived(stt.elapsedMs > 0 ? covered / (stt.elapsedMs / 1000) : 0)
+
+  // Live view: the end of what's finished, then the section being worked on. Only the tail, so a 6-hour transcript stays cheap to redraw.
+  const live = $derived.by(() => {
+    const done = stt.text.length > 3000 ? `…${stt.text.slice(-3000)}` : stt.text
+    return [done, stt.previewText].filter(Boolean).join('\n')
+  })
+  let liveBox = $state<HTMLElement>()
+  $effect(() => {
+    void live
+    if (liveBox) liveBox.scrollTop = liveBox.scrollHeight
+  })
+
+  function formatEta(seconds: number): string {
+    const min = Math.ceil(seconds / 60)
+    if (min <= 1) return 'ไม่ถึง 1 นาที'
+    if (min < 60) return `${min} นาที`
+    const h = Math.floor(min / 60)
+    return min % 60 ? `${h} ชม. ${min % 60} นาที` : `${h} ชม.`
+  }
 
   async function copy() {
     await navigator.clipboard.writeText(toTxt(stt.segments, stt.text))
@@ -26,9 +46,10 @@
     <div class="progress-head">
       <span class="progress-label">
         {#if stt.phase === 'decoding'}
-          กำลังอ่านไฟล์เสียง…
+          {stt.sectioned ? 'กำลังเปิดไฟล์ยาว (ครั้งแรกต้องโหลดตัวอ่านไฟล์ราว 32 MB)…' : 'กำลังอ่านไฟล์เสียง…'}
         {:else}
-          กำลังแปลงเสียง · ความยาว {formatDuration(stt.duration)}
+          กำลังแปลงเสียง · ความยาว {formatDuration(stt.duration)}{#if stt.etaSeconds !== null}
+            · เหลืออีกราว {formatEta(stt.etaSeconds)}{/if}
         {/if}
       </span>
       {#if stt.phase === 'transcribing'}
@@ -36,19 +57,42 @@
       {/if}
     </div>
     <ProgressBar value={stt.phase === 'decoding' ? null : stt.progress} label="กำลังแปลงเสียง" />
+    {#if stt.sectioned || stt.canStop}
+      <div class="progress-foot">
+        <span class="progress-note">
+          {#if stt.sectioned && stt.phase === 'transcribing'}
+            ถอดเสร็จแล้ว {formatDuration(stt.doneSeconds)} · เปิดแท็บนี้ไว้จนเสร็จ
+          {/if}
+        </span>
+        {#if stt.canStop}
+          <button type="button" data-size="sm" disabled={stt.stopping} onclick={() => stt.stop()}>
+            <Icon name="stop" size={13} />
+            <span>{stt.stopping ? 'กำลังหยุด…' : 'หยุดและเก็บส่วนที่ถอดแล้ว'}</span>
+          </button>
+        {/if}
+      </div>
+    {/if}
   </div>
 
-  {#if stt.previewText}
+  {#if live}
     <div class="preview-box">
-      <span class="preview-label">ตัวอย่างข้อความแบบเรียลไทม์</span>
-      <p class="preview-text">{stt.previewText}</p>
+      <span class="preview-label">ข้อความที่ถอดได้ (อัปเดตต่อเนื่อง)</span>
+      <p class="preview-text" bind:this={liveBox}>{live}</p>
     </div>
   {/if}
 {:else if stt.phase === 'done'}
   <div class="metrics" aria-label="สรุปผลการแปลง">
+    {#if stt.stopped}
+      <span class="pill">
+        <Icon name="stop" size={13} />
+        <span>
+          หยุดก่อนจบ{#if stt.sectioned} · ถอดได้ {formatDuration(stt.doneSeconds)} จาก {formatDuration(stt.duration)}{/if}
+        </span>
+      </span>
+    {/if}
     <span class="pill">
       <Icon name="clock" size={13} />
-      <span>เสร็จใน {formatDuration(stt.elapsedMs / 1000)}</span>
+      <span>{stt.stopped ? 'ใช้เวลา' : 'เสร็จใน'} {formatDuration(stt.elapsedMs / 1000)}</span>
     </span>
     <span class="pill">
       <Icon name="waveform" size={13} />
@@ -137,6 +181,20 @@
   .progress-label {
     color: var(--text-2);
     font-weight: 500;
+  }
+
+  .progress-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .progress-note {
+    font-size: 0.8rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
   }
 
   .progress-pct {

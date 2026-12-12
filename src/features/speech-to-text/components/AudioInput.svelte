@@ -1,8 +1,10 @@
 <script lang="ts">
-  import { formatBytes } from '$shared/format'
+  import { formatBytes, formatDuration } from '$shared/format'
   import Icon from '$shared/ui/Icon.svelte'
+  import { probeDuration } from '../audio'
   import { LANGUAGES } from '../languages'
-  import type { SpeechToText } from '../stt.svelte'
+  import { findModel } from '../models'
+  import { isLongFile, type SpeechToText } from '../stt.svelte'
 
   let { stt }: { stt: SpeechToText } = $props()
 
@@ -13,9 +15,21 @@
 
   const processing = $derived(stt.phase === 'decoding' || stt.phase === 'transcribing')
 
+  /** Length of the picked file in seconds (NaN until known / when the browser can't tell). */
+  let duration = $state(NaN)
+  const long = $derived(file !== null && isLongFile(duration, file.size))
+  const model = $derived(stt.modelId ? findModel(stt.modelId) : undefined)
+  // Whisper-family models decode token by token: fine for a lecture clip, very slow for hours of audio without a GPU.
+  const slowForThis = $derived(model?.engine === 'whisper' && (long || duration > 30 * 60))
+
   function pick(files: FileList | null | undefined) {
     const f = files?.[0]
-    if (f) file = f
+    if (!f) return
+    file = f
+    duration = NaN
+    void probeDuration(f).then((d) => {
+      if (file === f) duration = d
+    })
   }
 
   function onDrop(e: DragEvent) {
@@ -46,7 +60,9 @@
       </span>
       <div class="file-meta">
         <strong class="file-name">{file.name}</strong>
-        <span class="file-size">{formatBytes(file.size)}</span>
+        <span class="file-size">
+          {formatBytes(file.size)}{#if Number.isFinite(duration)} · ยาว {formatDuration(duration)}{/if}
+        </span>
       </div>
     </div>
     <button type="button" data-size="sm" disabled={stt.busy} onclick={() => input.click()}>
@@ -70,6 +86,27 @@
     <span class="drop-title">ลากไฟล์เสียงมาวาง หรือคลิกเพื่อเลือกไฟล์</span>
     <span class="drop-hint">รองรับ MP3, M4A, WAV, OGG, WEBM และวิดีโอ MP4</span>
   </button>
+{/if}
+
+{#if long}
+  <p class="notice">
+    <Icon name="clock" size={14} />
+    <span>
+      ไฟล์ยาว ระบบจะอ่านและถอดทีละช่วงราว 5 นาที ข้อความจะทยอยขึ้นระหว่างทาง
+      และกดหยุดได้ทุกเมื่อโดยเก็บส่วนที่ถอดแล้ว เปิดแท็บนี้ไว้จนเสร็จ
+    </span>
+  </p>
+{/if}
+
+{#if slowForThis && model}
+  <p class="notice warn" role="status">
+    <Icon name="alert" size={14} />
+    <span>
+      {model.name} เป็นโมเดลใหญ่ ถอดไฟล์ยาวได้ช้า{stt.backend === 'wasm'
+        ? ' และเครื่องนี้ไม่มี WebGPU จึงอาจใช้เวลานานกว่าความยาวไฟล์'
+        : ''} แนะนำ VISAI หรือ Paxa PoopeyASR ที่เร็วกว่ามาก
+    </span>
+  </p>
 {/if}
 
 <input bind:this={input} type="file" accept="audio/*,video/*" hidden onchange={(e) => pick(e.currentTarget.files)} />
@@ -249,6 +286,30 @@
     to {
       transform: rotate(360deg);
     }
+  }
+
+  .notice {
+    margin: 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 14px;
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    font-size: 0.84rem;
+    line-height: 1.6;
+    color: var(--text-2);
+  }
+
+  .notice :global(.icon) {
+    flex-shrink: 0;
+    margin-top: 3px;
+  }
+
+  .notice.warn {
+    border-color: var(--border-strong);
+    color: var(--text);
   }
 
   .privacy {

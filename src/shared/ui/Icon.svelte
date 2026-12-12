@@ -14,6 +14,7 @@
     | 'copy'
     | 'clock'
     | 'refresh'
+    | 'stop'
 
   let {
     name,
@@ -74,6 +75,8 @@
   {:else if name === 'clock'}
     <circle cx="12" cy="12" r="9.5" />
     <path d="M12 7v5l3.5 2" />
+  {:else if name === 'stop'}
+    <rect x="6" y="6" width="12" height="12" rx="2" />
   {:else if name === 'refresh'}
     <path d="M20 11a8 8 0 0 0-14.5-3.2M4 4v4.5h4.5" />
     <path d="M4 13a8 8 0 0 0 14.5 3.2M20 20v-4.5h-4.5" />

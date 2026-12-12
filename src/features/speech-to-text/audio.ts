@@ -25,3 +25,27 @@ function toMono(buffer: AudioBuffer): Float32Array {
   for (let i = 0; i < out.length; i++) out[i] /= buffer.numberOfChannels
   return out
 }
+
+/**
+ * Length of a recording in seconds, read from its header by the browser's media element (no decoding).
+ * NaN when the browser can't tell (unknown format) and Infinity when the header has no length (some .webm recordings).
+ */
+export function probeDuration(file: File): Promise<number> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file)
+    const media = document.createElement(file.type.startsWith('video/') ? 'video' : 'audio')
+    const done = (seconds: number) => {
+      clearTimeout(timer)
+      media.onloadedmetadata = media.onerror = null
+      media.removeAttribute('src')
+      media.load()
+      URL.revokeObjectURL(url)
+      resolve(seconds)
+    }
+    const timer = setTimeout(() => done(NaN), 10_000)
+    media.preload = 'metadata'
+    media.onloadedmetadata = () => done(media.duration)
+    media.onerror = () => done(NaN)
+    media.src = url
+  })
+}
