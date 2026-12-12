@@ -1,0 +1,98 @@
+# Export Pathumma ASR (NeMo FastConformer RNN-T) to ONNX for the browser, check it against NeMo, test the app's RNN-T
+# engine on the result, and upload to the Hub (HF_TOKEN secret).
+name: Convert Pathumma ASR for the web
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_model:
+        description: Hugging Face model id (NeMo RNN-T)
+        default: nectec/Pathumma-asr-streaming-th-0.6b
+        required: true
+      att_context:
+        description: Encoder attention context "left,right" (auto = most right context)
+        default: auto
+      target_repo:
+        description: Hugging Face repo to upload to. Leave empty to only convert and test.
+        required: false
+  pull_request:
+    paths:
+      - scripts/convert/pathumma_*.py
+      - scripts/convert/test_rnnt.mts
+      - src/features/speech-to-text/engines/rnnt.ts
+      - .github/workflows/convert-pathumma.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      SOURCE_MODEL: ${{ inputs.source_model || 'nectec/Pathumma-asr-streaming-th-0.6b' }}
+      ATT_CONTEXT: ${{ inputs.att_context || 'auto' }}
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      HF_HUB_DISABLE_PROGRESS_BARS: '1'
+    defaults:
+      run:
+        working-directory: scripts/convert
+    steps:
+      # actions/checkout can't fetch from SHA-256 repositories yet, so clone with plain git.
+      - name: Checkout
+        working-directory: /
+        env:
+          REF: ${{ github.head_ref || github.ref_name }}
+        run: |
+          rm -rf "$GITHUB_WORKSPACE" && mkdir -p "$GITHUB_WORKSPACE"
+          git clone --depth 1 --branch "$REF" "https://github.com/${{ github.repository }}" "$GITHUB_WORKSPACE"
+
+      - name: Free disk space
+        working-directory: /
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install
+        run: |
+          sudo apt-get install -y -qq ffmpeg libsndfile1 >/dev/null
+          pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install "nemo_toolkit[asr]" onnx onnx-ir onnxruntime soundfile huggingface_hub
+          npm init -y >/dev/null && npm install --no-save onnxruntime-node
+
+      - name: Fetch Thai test audio
+        run: |
+          set -o pipefail
+          mkdir -p samples
+          python fetch_sample.py samples | tee samples/reference.txt
+
+      - name: Export + quantize + check against NeMo
+        run: python pathumma_to_web.py --model "$SOURCE_MODEL" --att-context "$ATT_CONTEXT" --out models/pathumma samples/sample0.f32 samples/sample1.f32
+
+      - name: App RNN-T engine (fp32, q8, q4)
+        run: |
+          REF0="$(sed -n 1p samples/reference.txt)"
+          for f in encoder.onnx encoder_q8.onnx encoder_q4.onnx; do
+            node --experimental-strip-types test_rnnt.mts models/pathumma "$f" samples/sample0.f32 "$REF0"
+          done
+          node --experimental-strip-types test_rnnt.mts models/pathumma encoder_q4.onnx samples/all.f32
+
+      - name: Upload to Hugging Face
+        # PR runs upload to <hf-user>/<default name> once all tests above pass.
+        if: github.event_name == 'pull_request' || inputs.target_repo != ''
+        env:
+          TARGET_REPO: ${{ inputs.target_repo }}
+        run: |
+          test -n "$HF_TOKEN" || { echo "::error::Add a HF_TOKEN repository secret (write access) to upload"; exit 1; }
+          python pathumma_upload.py models/pathumma "$SOURCE_MODEL" "$TARGET_REPO"
