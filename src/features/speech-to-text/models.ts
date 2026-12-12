@@ -124,6 +124,19 @@ export const STT_MODELS: SttModel[] = [
   },
   {
     engine: 'whisper',
+    id: `${HF_OWNER}/typhoon-whisper-turbo-ONNX`,
+    name: 'Typhoon Whisper Turbo',
+    description: 'Whisper large-v3-turbo ที่ฝึกภาษาไทยโดย SCB 10X (809M) แม่นใกล้ OpenThai ใส่เว้นวรรคอ่านง่าย ควรใช้กับ WebGPU',
+    sizeMB: { wasm: 800, webgpu: 800 },
+    dtype: { wasm: Q4, webgpu: Q4 },
+    credit: {
+      name: 'Typhoon (SCB 10X)',
+      url: 'https://huggingface.co/typhoon-ai/typhoon-whisper-turbo',
+      license: 'MIT',
+    },
+  },
+  {
+    engine: 'whisper',
     id: `${HF_OWNER}/OpenThai2.1-ASR-Offline-ONNX`,
     name: 'OpenThai2.1 ASR',
     description: 'Whisper large-v3-turbo ที่ฝึกภาษาไทยเพิ่ม (809M) แม่นที่สุด แต่ไฟล์ใหญ่ ควรใช้กับ WebGPU',
