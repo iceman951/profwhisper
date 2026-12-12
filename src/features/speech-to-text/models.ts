@@ -137,7 +137,7 @@ export const STT_MODELS: SttModel[] = [
   {
     engine: 'rnnt',
     id: `${HF_OWNER}/pathumma-stt-fastconformer-rnnt-large-web`,
-    name: 'Pathumma STT FastConformer Large',
+    name: 'Pathumma STT Large',
     description: 'รุ่นเล็กของ Pathumma (114M) โหลดไวกว่ามาก',
     cer: 19.1,
     sizeMB: { wasm: 171, webgpu: 171 },
