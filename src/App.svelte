@@ -1,6 +1,7 @@
 <script lang="ts">
   import { detectBackend, type Backend } from '$shared/device'
   import Icon from '$shared/ui/Icon.svelte'
+  import PotatoSwitch from '$shared/ui/PotatoSwitch.svelte'
   import SpeechToText from '$features/speech-to-text/SpeechToText.svelte'
 
   let backend = $state<Backend | null>(null)
@@ -15,7 +16,9 @@
         <span class="brand-name">ProfWhisper</span>
       </a>
 
-      {#if backend}
+      <div class="topbar-actions">
+        <PotatoSwitch />
+        {#if backend}
         <span
           class="pill engine"
           title={backend === 'webgpu'
@@ -25,7 +28,8 @@
           <span class="dot" data-variant={backend === 'webgpu' ? undefined : 'neutral'} aria-hidden="true"></span>
           <span>{backend === 'webgpu' ? 'WebGPU' : 'CPU (WASM)'}</span>
         </span>
-      {/if}
+        {/if}
+      </div>
     </nav>
   </header>
 
@@ -84,6 +88,12 @@
     font-size: 1.05rem;
     letter-spacing: -0.02em;
     color: var(--text);
+  }
+
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
 
   .engine {

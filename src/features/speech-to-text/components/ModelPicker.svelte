@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { potato } from '$shared/potato.svelte'
   import Icon from '$shared/ui/Icon.svelte'
-  import { findModel, STT_MODELS } from '../models'
+  import { findModel, POTATO_MAX_MB } from '../models'
   import type { SpeechToText } from '../stt.svelte'
 
   interface Props {
@@ -16,14 +17,14 @@
 
   const backend = $derived(stt.backend ?? 'wasm')
   const downloading = $derived(stt.phase === 'downloading')
-  const selectedModel = $derived(findModel(stt.modelId) ?? STT_MODELS[0])
+  const selectedModel = $derived(findModel(stt.modelId) ?? stt.models[0])
   const selectedCached = $derived(stt.cachedModelIds.includes(selectedModel.id))
   const selectedReady = $derived(stt.modelReady)
-  const cachedModels = $derived(STT_MODELS.filter((m) => stt.cachedModelIds.includes(m.id)))
+  const cachedModels = $derived(stt.models.filter((m) => stt.cachedModelIds.includes(m.id)))
   const cachedTotalMB = $derived(cachedModels.reduce((sum, m) => sum + m.sizeMB[backend], 0))
   const dlPct = $derived(stt.download.total > 0 ? Math.round((stt.download.loaded / stt.download.total) * 100) : 0)
   const CER_TITLE = 'อัตราตัวอักษรผิด (CER) จาก Thai ASR Leaderboard แบบ Offline ไม่รวมชุดภาษาอีสาน ยิ่งน้อยยิ่งแม่น'
-  const visibleModels = $derived(filter === 'cached' && cachedModels.length > 0 ? cachedModels : STT_MODELS)
+  const visibleModels = $derived(filter === 'cached' && cachedModels.length > 0 ? cachedModels : stt.models)
 
   function clearConfirm() {
     confirmDeleteId = null
@@ -82,7 +83,7 @@
     <span class="field-label">โมเดลถอดเสียง</span>
     {#if cachedModels.length > 0}
       <span class="cache-summary">
-        โหลดไว้แล้ว {cachedModels.length}/{STT_MODELS.length} · {cachedTotalMB.toLocaleString()} MB
+        โหลดไว้แล้ว {cachedModels.length}/{stt.models.length} · {cachedTotalMB.toLocaleString()} MB
       </span>
     {/if}
   </div>
@@ -145,6 +146,12 @@
       </button>
     </div>
   </div>
+
+  {#if potato.on}
+    <p class="potato-note">
+      โหมด potato เปิดอยู่ · แสดงเฉพาะ {stt.models.length} โมเดลเล็ก (ไม่เกิน {POTATO_MAX_MB} MB) ที่ถอดบน CPU ได้ดี
+    </p>
+  {/if}
 </div>
 
 <!-- Elevated modal / bottom sheet for choosing, downloading, and deleting models -->
@@ -163,7 +170,7 @@
       <div class="dialog-title-group">
         <h2>เลือกโมเดลถอดเสียง</h2>
         <p class="dialog-sub">
-          ทำงานบนเบราว์เซอร์ทั้งหมด ({backend === 'webgpu' ? 'WebGPU' : 'CPU / WASM'}) · โหลดแล้ว {cachedModels.length}/{STT_MODELS.length} โมเดล
+          ทำงานบนเบราว์เซอร์ทั้งหมด ({backend === 'webgpu' ? 'WebGPU' : 'CPU / WASM'}) · โหลดแล้ว {cachedModels.length}/{stt.models.length} โมเดล
         </p>
       </div>
       <button
@@ -186,7 +193,7 @@
           class:active={filter === 'all'}
           onclick={() => (filter = 'all')}
         >
-          ทั้งหมด ({STT_MODELS.length})
+          {potato.on ? 'potato' : 'ทั้งหมด'} ({stt.models.length})
         </button>
         <button
           type="button"
@@ -330,6 +337,12 @@
 </dialog>
 
 <style>
+  .potato-note {
+    margin: 8px 0 0;
+    font-size: var(--font-size-sm);
+    color: var(--muted);
+  }
+
   .picker {
     display: grid;
     gap: 8px;

@@ -193,6 +193,16 @@ export const STT_MODELS: SttModel[] = [
 /** Shown first with the "แนะนำ" badge, and loaded on start once it has been downloaded. */
 export const DEFAULT_MODEL_ID = STT_MODELS[0].id
 
+/** Largest download (MB) offered in potato mode. */
+export const POTATO_MAX_MB = 200
+/**
+ * Potato mode, for slow or low-memory devices: the 3 best-ranked models that are small and quick on CPU.
+ * Whisper models are left out (they decode token by token, slow without a GPU).
+ */
+export const POTATO_MODELS: SttModel[] = STT_MODELS.filter((m) => m.engine !== 'whisper' && m.sizeMB.wasm <= POTATO_MAX_MB)
+  .sort((a, b) => a.cer - b.cer)
+  .slice(0, 3)
+
 export const findModel = (id: string): SttModel | undefined => STT_MODELS.find((m) => m.id === id)
 
 export const supportsBoost = (m: SttModel): boolean => m.engine !== 'ctc'

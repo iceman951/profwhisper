@@ -6,7 +6,7 @@
 import * as ort from 'onnxruntime-web/webgpu'
 import type { Backend } from '$shared/device'
 import { onnxFiles, type CtcModel, type OnnxModel, type RnntModel } from '../models'
-import { transcribe as transcribeCtc, type CtcSegment, type CtcVocab, type SessionLike } from './ctc'
+import { transcribe as transcribeCtc, transcribeWindow, type CtcSegment, type CtcVocab, type SessionLike } from './ctc'
 import { transcribe as transcribeRnnt, type RnntVocab } from './rnnt'
 import type { DownloadProgress, Engine } from './types'
 
@@ -101,8 +101,26 @@ export async function loadCtc(model: CtcModel, backend: Backend, onDownload: Dow
   ensureWasmPaths()
   const [vocabBytes, graph] = await fetchAll(onnxFiles(model).map((p) => hubUrl(model, p)), onDownload)
   const vocab = parse<CtcVocab>(vocabBytes)
-  const session = await ort.InferenceSession.create(graph, { executionProviders: providers(backend) })
+  const session = await ctcSession(graph, vocab, backend)
   return engine((audio, cb) => transcribeCtc(ort, asSession(session), vocab, audio, cb), [session])
+}
+
+/**
+ * VISAI's graph uses MultiHeadAttention with a key_padding_mask, which ONNX Runtime's WebGPU backend doesn't implement
+ * yet. That only shows on the first run (loading works), so try one second of silence on WebGPU and fall back to WASM.
+ */
+async function ctcSession(graph: Uint8Array, vocab: CtcVocab, backend: Backend): Promise<ort.InferenceSession> {
+  if (backend === 'webgpu') {
+    const gpu = await ort.InferenceSession.create(graph, { executionProviders: providers(backend) })
+    try {
+      await transcribeWindow(ort, asSession(gpu), vocab, new Float32Array(16_000), 0)
+      return gpu
+    } catch (e) {
+      console.warn('This CTC model does not run on WebGPU; using WASM.', e)
+      await gpu.release()
+    }
+  }
+  return ort.InferenceSession.create(graph, { executionProviders: ['wasm'] })
 }
 
 export async function loadRnnt(model: RnntModel, backend: Backend, onDownload: DownloadProgress): Promise<Engine> {

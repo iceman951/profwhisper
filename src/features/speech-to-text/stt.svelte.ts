@@ -3,8 +3,9 @@
  * Components read these $state fields and call the methods; only this file talks to the worker.
  */
 import type { Backend } from '$shared/device'
+import { potato } from '$shared/potato.svelte'
 import { decodeAudioFile, levelsPerSecond, probeDuration, SAMPLE_RATE } from './audio'
-import { DEFAULT_MODEL_ID, findModel, STT_MODELS } from './models'
+import { DEFAULT_MODEL_ID, POTATO_MODELS, STT_MODELS } from './models'
 import type { Segment, WorkerRequest, WorkerResponse } from './protocol'
 
 /**
@@ -23,15 +24,15 @@ export function isLongFile(duration: number, size: number): boolean {
 export type Phase = 'idle' | 'downloading' | 'ready' | 'decoding' | 'transcribing' | 'done' | 'error'
 
 const STORAGE_KEY = 'profwhisper.model'
-
-function loadSavedModelId(): string {
+function loadSavedModelId(potato: boolean): string {
+  const offered = potato ? POTATO_MODELS : STT_MODELS
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
-    if (saved && findModel(saved)) return saved
+    if (saved && offered.some((m) => m.id === saved)) return saved
   } catch {
     // Ignore storage errors (private mode / disabled storage).
   }
-  return DEFAULT_MODEL_ID
+  return potato ? POTATO_MODELS[0].id : DEFAULT_MODEL_ID
 }
 
 function saveModelId(modelId: string) {
@@ -46,7 +47,9 @@ export class SpeechToText {
   backend = $state<Backend | null>(null)
   cachedModelIds = $state<string[]>([])
 
-  modelId = $state<string>(loadSavedModelId())
+  /** The models the picker offers (potato mode, switched in the top bar: only small ones that run well on CPU). */
+  models = $derived(potato.on ? POTATO_MODELS : STT_MODELS)
+  modelId = $state<string>(loadSavedModelId(potato.on))
   loadedModelId = $state<string | null>(null)
   deletingModelId = $state<string | null>(null)
   phase = $state<Phase>('idle')
@@ -140,6 +143,11 @@ export class SpeechToText {
     } else {
       this.phase = this.loadedModelId === modelId ? 'ready' : 'idle'
     }
+  }
+
+  /** After potato mode is switched on: move to its first model if the selected one isn't offered (once idle). */
+  keepOfferedModel() {
+    if (!this.busy && !this.models.some((m) => m.id === this.modelId)) this.selectModel(this.models[0].id)
   }
 
   downloadModel(modelId: string) {

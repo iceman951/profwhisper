@@ -6,6 +6,8 @@
   import { SpeechToText } from './stt.svelte'
 
   const stt = new SpeechToText()
+  // Potato mode (top bar) offers fewer models: move off one it doesn't offer, once nothing is running.
+  $effect(() => stt.keepOfferedModel())
 
   const hasOutput = $derived(
     stt.phase === 'decoding' || stt.phase === 'transcribing' || stt.phase === 'done',
