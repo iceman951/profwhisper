@@ -134,27 +134,77 @@
     color: var(--text);
   }
 
-  /* Potato mode: a plain grey bar, no see-through blur. */
+  /* Potato mode: a blue taskbar (no see-through blur): the name on a green button that runs into the left edge, the
+     switch and engine in a lighter tray that runs into the right edge. The items sit about where they are in the normal
+     look, so the switch doesn't jump away from the pointer when it's pressed. */
   :global(html.potato) .topbar {
-    height: 44px;
-    background: #c0c0c0;
-    border-bottom: 2px solid;
-    border-color: var(--bevel-out);
+    height: 40px;
+    overflow: hidden;
+    background: linear-gradient(180deg, #3c86f0 0%, #2560d8 9%, #2156d2 50%, #235bd8 86%, #1940a6 100%);
+  }
+
+  :global(html.potato) .topbar-inner {
+    align-items: stretch;
+  }
+
+  :global(html.potato) .brand,
+  :global(html.potato) .topbar-actions {
+    position: relative;
+  }
+
+  :global(html.potato) .brand::before,
+  :global(html.potato) .topbar-actions::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 100vw;
+    background: inherit;
+  }
+
+  :global(html.potato) .brand {
+    padding: 0 22px 0 4px;
+    border-radius: 0 14px 14px 0;
+    background: linear-gradient(180deg, #5cb557 0%, #3d9a39 12%, #368f33 50%, #2f882c 85%, #1f6c1d 100%);
+    color: #ffffff;
+  }
+
+  :global(html.potato) .brand::before {
+    right: 50%;
+    z-index: -1;
   }
 
   :global(html.potato) .brand-name {
-    font-weight: 700;
+    font: italic 700 16px 'Trebuchet MS', Tahoma, sans-serif;
     letter-spacing: 0;
+    color: #ffffff;
+  }
+
+  :global(html.potato) .topbar-actions {
+    padding-left: 8px;
+    border-left: 1px solid #0f3fa8;
+    background: linear-gradient(180deg, #1b8ff0 0%, #14a2ef 10%, #0e8ae6 50%, #0f97ee 86%, #0b62cf 100%);
+  }
+
+  :global(html.potato) .topbar-actions::after {
+    left: 100%;
+  }
+
+  :global(html.potato) .engine {
+    height: auto;
+    min-height: 0;
+    padding: 0 15px 0 4px;
+    border: 0;
+    background: transparent;
+    color: #ffffff;
+  }
+
+  :global(html.potato) .engine .dot[data-variant='neutral'] {
+    background: #cfdcf3;
   }
 
   :global(html.potato) footer {
     border-top: 0;
-  }
-
-  :global(html.potato) .footer-inner,
-  :global(html.potato) footer a,
-  :global(html.potato) footer a:hover {
-    color: #ffffff;
   }
 
   @media (max-width: 600px) {

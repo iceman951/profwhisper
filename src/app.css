@@ -358,37 +358,39 @@ input[type='text']:disabled {
 }
 
 /* ---------- Potato mode (top bar switch) ----------
- * For slow devices: no web font, animation, transition, shadow or blur, and a plain 90s desktop look drawn with
- * CSS only (grey windows with bevelled edges, navy title bars, teal desktop). Components add their own parts under
- * :global(html.potato). Every feature works the same. index.html sets the class before the first paint.
+ * For slow devices: no web font, animation, transition, blur or soft shadow, and an early-2000s desktop look drawn
+ * with CSS only (beige windows with blue title bars, glossy buttons, green progress chunks; no images), kept calm: a
+ * pale desktop so the blue title bars stand out, and a plain dim behind dialogs so they don't run into the page.
+ * Components add their own parts under :global(html.potato). Every feature works the same. index.html sets the class
+ * before the first paint.
  */
 html.potato {
-  --bg: #008080;
-  --surface: #c0c0c0;
-  --surface-2: #c0c0c0;
-  --surface-3: #c0c0c0;
-  --border: #808080;
-  --border-strong: #808080;
+  --bg: #dde4ee;
+  --surface: #ece9d8;
+  --surface-2: #f5f4ee;
+  --surface-3: #e3dfcf;
+  --border: #aca899;
+  --border-strong: #7f9db9;
 
   --text: #000000;
   --text-2: #000000;
-  --muted: #3a3a3a;
-  --text-disabled: #808080;
+  --muted: #4b4b4b;
+  --text-disabled: #aca899;
 
-  --accent: #000080;
-  --accent-hover: #000080;
-  --accent-soft: #c0c0c0;
+  --accent: #316ac5;
+  --accent-hover: #2a5db0;
+  --accent-soft: #dbe5f7;
   --on-accent: #ffffff;
 
-  --dot-green: #008000;
-  --success: #006000;
-  --success-bg: #c0c0c0;
-  --success-border: #808080;
+  --dot-green: #21a121;
+  --success: #17761a;
+  --success-bg: #e7f5e3;
+  --success-border: #9fd19a;
   --warning: #000000;
   --warning-bg: #ffffe1;
   --warning-border: #000000;
-  --danger: #a00000;
-  --danger-bg: #ffffff;
+  --danger: #c4161c;
+  --danger-bg: #ffffe1;
   --danger-border: #000000;
 
   --rim: none;
@@ -396,12 +398,12 @@ html.potato {
   --shadow-card: none;
   --shadow-hover: none;
 
-  --radius-inner: 0;
-  --radius-sm: 0;
-  --radius-md: 0;
-  --radius-lg: 0;
-  --radius-xl: 0;
-  --radius-pill: 0;
+  --radius-inner: 2px;
+  --radius-sm: 3px;
+  --radius-md: 3px;
+  --radius-lg: 3px;
+  --radius-xl: 8px;
+  --radius-pill: 3px;
 
   --size-element-xs: 22px;
   --size-element-sm: 26px;
@@ -413,9 +415,23 @@ html.potato {
   --duration-medium: 0s;
   --duration-slow: 0s;
 
-  /* Raised and sunken edges (top right bottom left). */
-  --bevel-out: #ffffff #404040 #404040 #ffffff;
-  --bevel-in: #808080 #ffffff #ffffff #808080;
+  /* The parts of the look, shared by the components. */
+  --xp-frame: #0a55dc;
+  --xp-title: linear-gradient(180deg, #4c9bff 0%, #1468f5 9%, #0558ea 45%, #0a5ef2 85%, #0446c4 100%);
+  --xp-title-font: 700 14px 'Trebuchet MS', Tahoma, 'Noto Sans Thai', sans-serif;
+  --xp-field: #7f9db9;
+  --xp-groupbox: #d0d0bf;
+  --xp-select: #316ac5;
+  --xp-button-edge: #003c74;
+  --xp-button: linear-gradient(180deg, #ffffff 0%, #f6f5f1 45%, #ecebe6 85%, #d8d2c6 100%);
+  --xp-button-down: linear-gradient(180deg, #d8d2c6 0%, #e6e5df 15%, #efeee9 90%, #f6f5f1 100%);
+  --xp-button-off: #f5f4ea;
+  --xp-button-off-edge: #c9c7ba;
+  /* Inner rings: orange under the pointer, blue on the default button. Flat (no blur), so they cost no more than a border. */
+  --xp-hover: inset 0 2px #ffe3a0, inset 0 -2px #e9a42b, inset 2px 0 #f9c766, inset -2px 0 #f9c766;
+  --xp-default: inset 0 2px #cee7ff, inset 0 -2px #89ade4, inset 2px 0 #a9c4ef, inset -2px 0 #a9c4ef;
+  --xp-chunks: repeating-linear-gradient(90deg, transparent 0 8px, #ffffff 8px 10px),
+    linear-gradient(180deg, #d9f7d6 0%, #6ddb69 28%, #29bd26 55%, #22b11f 72%, #8fe48c 100%);
 
   color-scheme: light;
   /* System fonts only (Tahoma has Thai), so the web font is never downloaded. */
@@ -424,7 +440,7 @@ html.potato {
   line-height: 1.4;
   -webkit-font-smoothing: auto;
   text-rendering: optimizeSpeed;
-  scrollbar-color: #808080 #dfdfdf;
+  scrollbar-color: #a9c0ee #f3f2ec;
 }
 
 html.potato *,
@@ -438,46 +454,63 @@ html.potato *::after {
   backdrop-filter: none !important;
 }
 
+/* A flat dim (no blur) so an open dialog reads as its own window. */
 html.potato dialog::backdrop {
-  background: transparent !important;
+  background: rgba(0, 0, 0, 0.4) !important;
   backdrop-filter: none !important;
 }
 
 html.potato button {
   padding: 0 12px;
-  border: 2px solid;
-  border-color: var(--bevel-out);
-  background: #c0c0c0;
+  border: 1px solid var(--xp-button-edge);
+  border-radius: 3px;
+  background: var(--xp-button);
   color: #000000;
   font-weight: 400;
 }
 
 html.potato button:hover:not(:disabled) {
-  background: #c0c0c0;
-}
-
-html.potato button:active:not(:disabled) {
-  border-color: var(--bevel-in);
+  background: var(--xp-button);
+  box-shadow: var(--xp-hover) !important;
 }
 
 html.potato button:disabled {
-  color: #808080;
+  border-color: var(--xp-button-off-edge);
+  background: var(--xp-button-off);
+  color: var(--text-disabled);
 }
 
-/* The default button of a window gets a black frame. */
+/* The default button of a window gets a blue inner ring. */
 html.potato button[data-variant='primary'],
 html.potato button[data-variant='primary']:hover:not(:disabled),
-html.potato button[data-variant='primary']:disabled,
 html.potato button[data-variant='success'] {
-  background: #c0c0c0;
-  border-color: var(--bevel-out);
+  border-color: var(--xp-button-edge);
+  background: var(--xp-button);
   color: #000000;
-  outline: 1px solid #000000;
+}
+
+html.potato button[data-variant='primary']:not(:disabled) {
+  box-shadow: var(--xp-default) !important;
+}
+
+html.potato button[data-variant='primary']:hover:not(:disabled) {
+  box-shadow: var(--xp-hover) !important;
+}
+
+html.potato button:active:not(:disabled),
+html.potato button[data-variant='primary']:active:not(:disabled) {
+  background: var(--xp-button-down);
+  box-shadow: none !important;
 }
 
 html.potato button[data-variant='primary']:disabled {
-  color: #808080;
-  outline-color: #808080;
+  border-color: var(--xp-button-off-edge);
+  background: var(--xp-button-off);
+  color: var(--text-disabled);
+}
+
+html.potato button[data-variant='success'] {
+  color: var(--success);
 }
 
 html.potato button[data-size='sm'] {
@@ -488,10 +521,25 @@ html.potato input[type='text'],
 html.potato input[type='text']:hover:not(:disabled),
 html.potato select,
 html.potato select:hover:not(:disabled) {
+  border: 1px solid var(--xp-field);
+  border-radius: 0;
   background-color: #ffffff;
-  border: 2px solid;
-  border-color: var(--bevel-in);
   color: #000000;
+}
+
+html.potato input[type='text']:disabled,
+html.potato select:disabled {
+  border-color: var(--xp-button-off-edge);
+  background-color: var(--xp-button-off);
+  color: var(--text-disabled);
+}
+
+/* Drop-down box: the arrow sits on its own small button. */
+html.potato select {
+  padding-right: 26px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='17' height='24' viewBox='0 0 17 24'%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23e4ecfd'/%3E%3Cstop offset='1' stop-color='%23aac3f5'/%3E%3C/linearGradient%3E%3Crect x='.5' y='.5' width='16' height='23' rx='2' fill='url(%23g)' stroke='%23b4c8f4'/%3E%3Cpath d='m5 10 3.5 3.5L12 10' fill='none' stroke='%234d6185' stroke-width='2'/%3E%3C/svg%3E");
+  background-position: right 2px center;
+  background-size: 17px 24px;
 }
 
 html.potato :focus-visible {
@@ -503,12 +551,26 @@ html.potato .pill {
   height: auto;
   min-height: 22px;
   padding: 0 8px;
-  border: 1px solid;
-  border-color: var(--bevel-in);
-  background: #c0c0c0;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: #ffffff;
   color: #000000;
 }
 
 html.potato a {
-  color: #0000ee;
+  color: #0b4fc4;
+}
+
+/* ---------- Switching potato mode (PotatoSwitch.svelte) ----------
+ * The new look grows out of the potato in a circle (and shrinks back into it when switching off) instead of the
+ * default cross-fade. One animation of a ready-made picture, so it's cheap even on slow machines.
+ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html.potato-leaving::view-transition-old(root) {
+  z-index: 1;
 }

@@ -172,7 +172,7 @@
     }
   }
 
-  /* Potato mode: no illustration; cards become grey windows with a navy title bar (their aria-label). */
+  /* Potato mode: no illustration; cards become beige windows with a blue frame and a title bar (their aria-label). */
   :global(html.potato) .hero {
     grid-template-columns: 1fr;
     padding: 0;
@@ -188,32 +188,28 @@
   }
 
   :global(html.potato) .hero h1 {
-    font-size: var(--font-size-2xl);
-    font-weight: 700;
+    font: 700 var(--font-size-2xl) 'Trebuchet MS', Tahoma, 'Noto Sans Thai', sans-serif;
     letter-spacing: 0;
-  }
-
-  :global(html.potato) .hero h1,
-  :global(html.potato) .subtitle,
-  :global(html.potato) .trust-line {
-    color: #ffffff;
+    color: #0c2d6b;
   }
 
   :global(html.potato) .card {
     gap: 12px;
     padding: 0 12px 12px;
-    background: #c0c0c0;
-    border: 2px solid;
-    border-color: var(--bevel-out);
+    background: var(--surface);
+    border: 2px solid var(--xp-frame);
+    border-top: 0;
+    border-radius: 8px 8px 0 0;
   }
 
   :global(html.potato) .card::before {
     content: attr(aria-label);
-    margin: 0 -12px;
-    padding: 3px 8px;
-    background: #000080;
+    margin: 0 -14px;
+    padding: 5px 10px;
+    border-radius: 8px 8px 0 0;
+    background: var(--xp-title);
     color: #ffffff;
-    font-weight: 700;
+    font: var(--xp-title-font);
   }
 
   :global(html.potato) .result-head {
@@ -224,10 +220,11 @@
     display: none;
   }
 
+  /* Errors read like a yellow balloon tip. */
   :global(html.potato) .error {
-    background: #ffffff;
-    border: 2px solid;
-    border-color: var(--bevel-out);
+    background: #ffffe1;
+    border: 1px solid #000000;
+    border-radius: 7px;
     color: #000000;
   }
 </style>

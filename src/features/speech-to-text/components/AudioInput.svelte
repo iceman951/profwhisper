@@ -494,18 +494,18 @@
     }
   }
 
-  /* Potato mode: white sunken boxes, grey buttons, no illustration or spinner. */
+  /* Potato mode: white boxes with thin blue-grey edges, glossy buttons, no illustration or spinner. */
   :global(html.potato) .drop,
   :global(html.potato) .drop:hover:not(:disabled),
   :global(html.potato) .file-card {
     background: #ffffff;
-    border: 2px solid;
-    border-color: var(--bevel-in);
+    border: 1px solid var(--xp-field);
+    border-radius: 0;
   }
 
   :global(html.potato) .drop.dragging,
   :global(html.potato) .file-card.dragging {
-    outline: 2px dashed #000000;
+    outline: 2px dashed var(--xp-select);
     outline-offset: -6px;
   }
 
@@ -519,28 +519,45 @@
   }
 
   :global(html.potato) .format-chips span {
-    background: #c0c0c0;
-    border-color: #808080;
-    color: #000000;
+    padding: 0 2px;
+    border-color: transparent;
+    background: transparent;
+    color: var(--muted);
     letter-spacing: 0;
   }
 
   :global(html.potato) .file-icon {
-    border-color: #808080;
-    background: #c0c0c0;
+    border-color: var(--border);
+    background: var(--surface);
   }
 
   :global(html.potato) .file-foot {
-    background: #c0c0c0;
-    border-top-color: #808080;
+    background: var(--surface);
+    border-top-color: var(--border);
     color: #000000;
   }
 
-  :global(html.potato) .quick-switch,
-  :global(html.potato) .quick-switch:hover:not(:disabled) {
-    border: 2px solid;
-    border-color: var(--bevel-out);
-    background: #c0c0c0;
+  :global(html.potato) .quick-switch {
+    border: 1px solid var(--xp-button-edge);
+    border-radius: 3px;
+    background: var(--xp-button);
     font-weight: 400;
+  }
+
+  :global(html.potato) .quick-switch:hover:not(:disabled) {
+    border-color: var(--xp-button-edge);
+    background: var(--xp-button);
+    box-shadow: var(--xp-hover) !important;
+  }
+
+  :global(html.potato) .quick-switch:disabled {
+    border-color: var(--xp-button-off-edge);
+    background: var(--xp-button-off);
+  }
+
+  /* Warnings: a yellow balloon tip. */
+  :global(html.potato) .notice.warn {
+    border-color: #000000;
+    border-radius: 7px;
   }
 </style>

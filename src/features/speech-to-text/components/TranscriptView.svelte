@@ -385,29 +385,28 @@
     color: var(--muted);
   }
 
-  /* Potato mode: white sunken text boxes, a plain checkbox for the switch, off-screen lines not laid out. */
+  /* Potato mode: group boxes with a thin rounded edge, white text boxes, a checkbox with a green tick for the switch,
+     off-screen lines not laid out. */
   :global(html.potato) .preview-box,
   :global(html.potato) .resume-bar {
-    background: #c0c0c0;
-    border: 2px solid;
-    border-color: var(--bevel-in);
+    background: transparent;
+    border: 1px solid var(--xp-groupbox);
+    border-radius: 4px;
   }
 
   :global(html.potato) .preview-text,
   :global(html.potato) .transcript {
     background: #ffffff;
     color: #000000;
+    border: 1px solid var(--xp-field);
+    border-radius: 0;
   }
 
   :global(html.potato) .preview-text {
     padding: 4px 6px;
-    border: 2px solid;
-    border-color: var(--bevel-in);
   }
 
   :global(html.potato) .transcript {
-    border: 2px solid;
-    border-color: var(--bevel-in);
     line-height: 1.5;
   }
 
@@ -418,16 +417,17 @@
 
   :global(html.potato) .time {
     background: transparent;
-    border-color: #808080;
+    border-color: var(--border);
+    border-radius: 0;
   }
 
   :global(html.potato) .slider,
   :global(html.potato) .switch input:checked + .slider {
-    width: 16px;
-    height: 16px;
-    background: #ffffff;
-    border: 2px solid;
-    border-color: var(--bevel-in);
+    width: 14px;
+    height: 14px;
+    border: 1px solid #1c5180;
+    border-radius: 0;
+    background: linear-gradient(135deg, #dcdcd7 0%, #ffffff 100%);
   }
 
   :global(html.potato) .slider::after {
@@ -436,11 +436,11 @@
 
   :global(html.potato) .switch input:checked + .slider::after {
     content: '';
-    top: 0;
-    left: 3px;
-    width: 5px;
-    height: 9px;
-    border: solid #000000;
+    top: 1px;
+    left: 4px;
+    width: 4px;
+    height: 8px;
+    border: solid #21a121;
     border-width: 0 2px 2px 0;
     border-radius: 0;
     background: none;

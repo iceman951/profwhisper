@@ -202,15 +202,16 @@
   }
 
   .blocks {
-    height: 22px;
-    padding: 2px;
+    height: 20px;
+    padding: 1px;
+    border: 1px solid #686868;
+    border-radius: 3px;
     background: #ffffff;
-    border: 2px solid;
-    border-color: var(--bevel-in);
   }
 
   .blocks-fill {
     height: 100%;
-    background: repeating-linear-gradient(90deg, #000080 0 10px, transparent 10px 12px);
+    border-radius: 1px;
+    background: var(--xp-chunks);
   }
 </style>

@@ -906,166 +906,232 @@
     }
   }
 
-  /* Potato mode: a grey window with a navy title bar, a white list box, navy highlight on the chosen row. */
+  /* Potato mode: a beige window with a blue title bar and a red close button, tabs with an orange top edge, a white
+     list box where the chosen row gets a pale blue tint and a blue edge, plain-text details, green progress chunks. */
   :global(html.potato) .model-bar,
   :global(html.potato) .model-bar.ready,
   :global(html.potato) .model-bar:hover:not(.busy) {
     background: #ffffff;
-    border: 2px solid;
-    border-color: var(--bevel-in);
+    border: 1px solid var(--xp-field);
+    border-radius: 0;
   }
 
   :global(html.potato) .bar-btn,
   :global(html.potato) .bar-btn:hover:not(:disabled),
   :global(html.potato) .bar-btn.download,
   :global(html.potato) .bar-btn.download:hover:not(:disabled),
-  :global(html.potato) .close-btn,
-  :global(html.potato) .close-btn:hover,
   :global(html.potato) .row-action,
   :global(html.potato) .row-action.dl,
   :global(html.potato) .row-action.dl:hover:not(:disabled),
   :global(html.potato) .row-action.danger,
   :global(html.potato) .row-action.danger:hover:not(:disabled),
-  :global(html.potato) .tab,
-  :global(html.potato) .tab:hover:not(:disabled) {
-    border: 2px solid;
-    border-color: var(--bevel-out);
-    background: #c0c0c0;
+  :global(html.potato) .row-action.danger.confirming {
+    border: 1px solid var(--xp-button-edge);
+    border-radius: 3px;
+    background: var(--xp-button);
     color: #000000;
     font-weight: 400;
+  }
+
+  :global(html.potato) .bar-btn.download:not(:disabled) {
+    box-shadow: var(--xp-default) !important;
+  }
+
+  :global(html.potato) .bar-btn:hover:not(:disabled),
+  :global(html.potato) .row-action:hover:not(:disabled) {
+    box-shadow: var(--xp-hover) !important;
   }
 
   :global(html.potato) .bar-btn:disabled,
-  :global(html.potato) .row-action:disabled,
-  :global(html.potato) .tab:disabled {
-    color: #808080;
+  :global(html.potato) .row-action:disabled {
+    border-color: var(--xp-button-off-edge);
+    background: var(--xp-button-off);
+    color: var(--text-disabled);
   }
 
   :global(html.potato) .row-action.danger.confirming {
-    border-color: var(--bevel-out);
-    background: #c0c0c0;
-    color: #a00000;
+    color: var(--danger);
     font-weight: 700;
   }
 
-  :global(html.potato) .tab.active {
-    border-color: var(--bevel-in);
-    background: #dfdfdf;
-    color: #000000;
-  }
-
-  :global(html.potato) .filter-tabs {
-    padding: 0;
-    border: 0;
-    background: transparent;
-  }
-
   :global(html.potato) .badge-chip {
-    background: #000080;
-    color: #ffffff;
+    border-radius: 3px;
+    background: #fff1b8;
+    color: #4d3800;
   }
 
-  :global(html.potato) .selected-tag,
+  /* Row details as plain text: fewer boxes. The chosen row already shows its radio and tint. */
   :global(html.potato) .metric-chip,
   :global(html.potato) .state-chip,
   :global(html.potato) .state-chip.cached {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
     background: transparent;
-    border: 1px solid #808080;
-    color: #000000;
+    color: var(--muted);
     font-weight: 400;
   }
 
+  :global(html.potato) .state-chip.cached {
+    color: var(--success);
+  }
+
+  :global(html.potato) .selected-tag {
+    display: none;
+  }
+
   :global(html.potato) .model-dialog {
-    border: 2px solid;
-    border-color: var(--bevel-out);
-    background: #c0c0c0;
+    border: 2px solid var(--xp-frame);
+    border-top: 0;
+    border-radius: 8px 8px 0 0;
+    background: var(--surface);
+  }
+
+  /* A little wider than the windows on the page, so its edges don't sit just inside theirs (phones keep the sheet). */
+  @media (min-width: 601px) {
+    :global(html.potato) .model-dialog {
+      width: min(760px, calc(100vw - 24px));
+    }
   }
 
   :global(html.potato) .dialog-header {
     align-items: center;
-    padding: 3px 4px 3px 8px;
+    padding: 4px 5px 4px 10px;
     border-bottom: 0;
-    background: #000080;
+    background: var(--xp-title);
   }
 
   :global(html.potato) .dialog-header h2 {
-    font-size: var(--font-size-md);
+    font: var(--xp-title-font);
     letter-spacing: 0;
     color: #ffffff;
   }
 
   :global(html.potato) .dialog-sub {
-    color: #ffffff;
+    color: #dce8ff;
   }
 
-  :global(html.potato) .close-btn {
-    width: 24px;
+  :global(html.potato) .close-btn,
+  :global(html.potato) .close-btn:hover {
+    width: 22px;
     height: 22px;
     min-height: 0;
     padding: 0;
+    border: 1px solid #ffffff;
+    border-radius: 3px;
+    background: linear-gradient(180deg, #f3a58f 0%, #e35a32 28%, #d84626 70%, #c13a1b 100%);
+    color: #ffffff;
+  }
+
+  :global(html.potato) .close-btn:hover {
+    background: linear-gradient(180deg, #f7bca9 0%, #ec7049 28%, #e1562f 70%, #cc4322 100%);
+    box-shadow: none !important;
   }
 
   :global(html.potato) .dialog-toolbar,
+  :global(html.potato) .dl-bar,
   :global(html.potato) .dialog-footer {
-    background: #c0c0c0;
-    border-color: #808080;
+    background: var(--surface);
+    border-color: var(--border);
+  }
+
+  :global(html.potato) .dialog-toolbar {
+    align-items: flex-end;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  :global(html.potato) .storage-pill {
+    padding-bottom: 6px;
+    color: #000000;
+  }
+
+  /* Tabs: rounded top, the chosen one white with an orange edge. */
+  :global(html.potato) .filter-tabs {
+    gap: 2px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  :global(html.potato) .tab,
+  :global(html.potato) .tab:hover:not(:disabled) {
+    min-height: 26px;
+    border: 1px solid #919b9c;
+    border-bottom: 0;
+    border-radius: 3px 3px 0 0;
+    background: linear-gradient(180deg, #ffffff 0%, #f5f4ee 50%, #e5e3d8 100%);
+    color: #000000;
+    font-weight: 400;
+  }
+
+  :global(html.potato) .tab:hover:not(:disabled),
+  :global(html.potato) .tab.active {
+    border-top-color: #e68b2c;
+    box-shadow: inset 0 2px #ffc83c !important;
+  }
+
+  :global(html.potato) .tab.active {
+    background: #ffffff;
+    color: #000000;
   }
 
   :global(html.potato) .dialog-list {
     margin: 0 10px;
     background: #ffffff;
-    border: 2px solid;
-    border-color: var(--bevel-in);
+    border: 1px solid var(--xp-field);
+  }
+
+  :global(html.potato) .model-row {
+    border-bottom-color: #efeee8;
   }
 
   :global(html.potato) .model-row:hover {
-    background: transparent;
+    background: #f3f6fc;
   }
 
   :global(html.potato) .model-row.active {
-    background: #000080;
-  }
-
-  :global(html.potato) .model-row.active .row-name,
-  :global(html.potato) .model-row.active .row-note,
-  :global(html.potato) .model-row.active .row-main,
-  :global(html.potato) .model-row.active .metric-chip,
-  :global(html.potato) .model-row.active .state-chip,
-  :global(html.potato) .model-row.active .selected-tag {
-    color: #ffffff;
-    border-color: #ffffff;
-  }
-
-  :global(html.potato) .model-row.active .badge-chip {
-    border: 1px solid #ffffff;
+    background: #e4edfb;
+    box-shadow: inset 3px 0 var(--xp-select) !important;
   }
 
   :global(html.potato) .row-main,
   :global(html.potato) .row-main:hover:not(:disabled),
   :global(html.potato) .row-main:active:not(:disabled) {
     border: 0;
+    border-radius: 0;
     background: transparent;
+    box-shadow: none !important;
     color: inherit;
   }
 
+  /* Option button: a white circle with a green dot when chosen. */
   :global(html.potato) .radio-dot {
-    border: 2px solid;
-    border-color: #808080 #c0c0c0 #c0c0c0 #808080;
-    background: #ffffff;
+    width: 13px;
+    height: 13px;
+    margin-top: 3px;
+    border: 1px solid #1c5180;
+    background: linear-gradient(135deg, #dcdcd7 0%, #ffffff 100%);
   }
 
   :global(html.potato) .radio-dot.checked {
-    background: radial-gradient(circle, #000000 0 3px, #ffffff 3.5px);
+    border-color: #1c5180;
+    background:
+      radial-gradient(circle at 45% 45%, #a4ee9f 0 1px, #2cb829 2.5px, #1b8e18 3.5px, transparent 4px),
+      linear-gradient(135deg, #dcdcd7 0%, #ffffff 100%);
   }
 
   :global(html.potato) .dl-track {
     height: 16px;
+    padding: 1px;
+    border: 1px solid #686868;
+    border-radius: 3px;
     background: #ffffff;
-    border: 2px solid;
-    border-color: var(--bevel-in);
   }
 
   :global(html.potato) .dl-fill {
-    background: repeating-linear-gradient(90deg, #000080 0 8px, transparent 8px 10px);
+    border-radius: 1px;
+    background: var(--xp-chunks);
   }
 </style>
