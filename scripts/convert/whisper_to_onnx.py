@@ -50,6 +50,12 @@ def export(model_id: str, out: Path) -> None:
         model = onnx.load(str(src))
         save(model, onnx_dir / f"{name}.onnx")
         print(f"exported {name}")
+    # Newer source repos ship processor_config.json only; transformers.js needs the preprocessor_config.json etc.
+    # that the exporter writes, so keep any config it made that the source repo lacks.
+    for f in raw.iterdir():
+        if f.suffix in (".json", ".txt") and not (out / f.name).exists():
+            shutil.copy(f, out / f.name)
+            print(f"kept {f.name} from the export")
     shutil.rmtree(raw)
 
 
@@ -92,7 +98,7 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
 
     copy_non_weights(args.model, out)
-    export(args.model, out)
+    export(args.model, out)  # after copy_non_weights, so the source's own configs win
     quantize_q4(out / "onnx")
 
     for p in sorted(out.rglob("*")):
