@@ -59,8 +59,13 @@ class MelFrontEnd(torch.nn.Module):
         basis = torch.cat([torch.cos(ang), -torch.sin(ang)]) * w.double()
         self.register_buffer("basis", basis.float()[:, None, :])  # [2F, 1, n_fft]
         self.register_buffer("fb", fe.fb.float().squeeze(0))  # [n_mels, F]
+        # NeMo versions differ on whether the valid frame count is floor(L / hop) or that + 1: ask this one.
+        base = lambda n: (n + 2 * (self.n_fft // 2) - self.n_fft) // self.hop
+        extras = {int(fe.get_seq_len(torch.tensor([n])).item()) - base(n) for n in (16_000, 16_123, 47_999)}
+        assert len(extras) == 1, f"unexpected get_seq_len: {extras}"
+        self.len_extra = extras.pop()
         print(f"front end: n_fft={self.n_fft} hop={self.hop} win={win.numel()} mels={self.fb.shape[0]} preemph={self.preemph} "
-              f"mag_power={self.mag_power} log={self.log}/{self.guard_type}/{self.guard} normalize={fe.normalize} pad={self.pad_value}")
+              f"mag_power={self.mag_power} len_extra={self.len_extra} log={self.log}/{self.guard_type}/{self.guard} normalize={fe.normalize} pad={self.pad_value}")
 
     def forward(self, audio, audio_lens):
         x = audio
@@ -78,7 +83,7 @@ class MelFrontEnd(torch.nn.Module):
         mel = torch.matmul(self.fb, mag)  # [B, n_mels, T]
         if self.log:
             mel = torch.log(mel + self.guard) if self.guard_type == "add" else torch.log(torch.clamp(mel, min=self.guard))
-        lens = torch.div(audio_lens + 2 * pad - self.n_fft, self.hop, rounding_mode="floor") + 1
+        lens = torch.div(audio_lens + 2 * pad - self.n_fft, self.hop, rounding_mode="floor") + self.len_extra
         t_mask = torch.arange(mel.shape[-1], device=mel.device)[None, :] < lens[:, None]  # [B, T]
         if self.normalize == "per_feature":
             m = t_mask[:, None, :].to(mel.dtype)
