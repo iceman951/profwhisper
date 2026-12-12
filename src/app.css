@@ -1,5 +1,5 @@
 /*
- * poorgpt design tokens + base elements. Source of truth: design.md
+ * ProfWhisper design tokens + base elements. Source of truth: design.md
  * Component variants are driven by data-* attributes:
  *   <button data-variant="primary | secondary | success" data-size="sm | md | lg">
  *   <span class="pill" data-variant="neutral | success">

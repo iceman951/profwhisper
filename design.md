@@ -1,6 +1,6 @@
-# Design System — poorgpt
+# Design System — ProfWhisper
 
-เอกสารอ้างอิงด้าน CSS และ UX/UI สำหรับโปรเจกต์ `poorgpt` เพื่อใช้เป็นมาตรฐานในการพัฒนา UI ที่เรียบคม ไว เบา ไม่มี CSS framework หนัก และปราศจาก UI slop
+เอกสารอ้างอิงด้าน CSS และ UX/UI สำหรับโปรเจกต์ `ProfWhisper` เพื่อใช้เป็นมาตรฐานในการพัฒนา UI ที่เรียบคม ไว เบา ไม่มี CSS framework หนัก และปราศจาก UI slop
 
 ---
 
@@ -11,7 +11,7 @@
 - **Light/Dark App Architecture:** ใช้ semantic CSS custom properties (`:root` + คู่สี Light/Dark) ร่วมกับ LightningCSS และจัดการ variant ของคอมโพเนนต์ผ่าน HTML `data-*` attributes (เช่น `data-variant="neutral | inverse | success | warning | error"`, `data-size="xs | sm | md | lg | xl"`)
 - **Minimalist Utility CSS:** โครงสร้าง CSS ตรงไปตรงมา ใช้ `:root` design tokens ขนาดกะทัดรัด ลดเลเยอร์ซ้อนทับที่ไม่จำเป็นเพื่อให้โหลดไวและดูแลง่าย
 
-### หลักการสำคัญสำหรับ `poorgpt`
+### หลักการสำคัญสำหรับ `ProfWhisper`
 
 1. **Monochrome-first restraint:** ใช้พื้นหลังขาวสะอาด (`#fff`) คู่กับหมึกสีเข้ม (`#171717` / `#262626`) ใน Light mode หรือพื้นคาร์บอนเข้ม (`#0d0d0f` / `#151518` / `#1b1b1b`) ใน Dark mode แล้วสงวนสีสดไว้เฉพาะจุดที่มีความหมายจริง (เช่น จุดสถานะสีเขียว, error/success, หรือ accent เฉพาะจุด)
 2. **Pill-first interactive grammar:** ปุ่ม CTA, ปุ่มรอง, ช่อง `<select>`, badge และชิปสถานะ ใช้รูปทรง pill (`9999px`) ส่วนการ์ดและคอนเทนเนอร์ใช้มุมโค้ง `12px`–`18px`–`24px`
@@ -80,7 +80,7 @@
 - **Dark Gallery / Editorial UI:**
   - เนื้อหาหลัก: `"Google Sans", "IBM Plex Sans Thai", system-ui, sans-serif` (`15px`, `line-height: 1.45`, `-webkit-font-smoothing: antialiased`)
   - Display accent: `"Caveat"` (`700`) สำหรับโลโก้หรือคำเน้นใน CTA
-- **แนวทางสำหรับ `poorgpt`:**
+- **แนวทางสำหรับ `ProfWhisper`:**
   - ใช้ `IBM Plex Sans Thai` (โหลดผ่าน Google Fonts ด้วย `display=swap` พร้อม `crossorigin` บน `fonts.gstatic.com` เพื่อเข้ากันได้กับ `COEP: credentialless`) ร่วมกับ fallback ภาษาไทยของระบบ (`Noto Sans Thai`, `Sukhumvit Set`, `-apple-system`, `BlinkMacSystemFont`, `Segoe UI`, `sans-serif`)
   - เปิด `-webkit-font-smoothing: antialiased` และใช้ `font-variant-numeric: tabular-nums` กับตัวเลขขนาดไฟล์ เวลา เปอร์เซ็นต์ และความเร็วทั้งหมด เพื่อไม่ให้ตัวเลขขยับไปมาระหว่างอัปเดต
 
@@ -196,7 +196,7 @@
 
 ---
 
-## 6. แนวทางการนำไปใช้ใน `poorgpt` & Anti-UI-Slop Checklist
+## 6. แนวทางการนำไปใช้ใน `ProfWhisper` & Anti-UI-Slop Checklist
 
 ### Starter CSS Tokens (พร้อมคัดลอกใช้งาน)
 
