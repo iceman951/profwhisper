@@ -49,3 +49,15 @@ export function probeDuration(file: File): Promise<number> {
     media.src = url
   })
 }
+
+/** Loudness (RMS) of each second of audio, for drawing a waveform overview. */
+export function levelsPerSecond(samples: Float32Array): number[] {
+  const out: number[] = []
+  for (let i = 0; i < samples.length; i += SAMPLE_RATE) {
+    const end = Math.min(i + SAMPLE_RATE, samples.length)
+    let sum = 0
+    for (let j = i; j < end; j++) sum += samples[j] * samples[j]
+    out.push(Math.sqrt(sum / Math.max(end - i, 1)))
+  }
+  return out
+}

@@ -3,7 +3,7 @@
  * Components read these $state fields and call the methods; only this file talks to the worker.
  */
 import type { Backend } from '$shared/device'
-import { decodeAudioFile, probeDuration, SAMPLE_RATE } from './audio'
+import { decodeAudioFile, levelsPerSecond, probeDuration, SAMPLE_RATE } from './audio'
 import { DEFAULT_MODEL_ID, findModel, STT_MODELS } from './models'
 import type { Segment, WorkerRequest, WorkerResponse } from './protocol'
 
@@ -70,6 +70,9 @@ export class SpeechToText {
   stopped = $state(false)
   /** Stop was pressed; waiting for the worker to hand back what it has. */
   stopping = $state(false)
+
+  /** Loudness of each second of the file (NaN = not read yet), for the progress waveform. */
+  levels = $state.raw<number[]>([])
 
   text = $state('')
   segments = $state<Segment[]>([])
@@ -167,6 +170,7 @@ export class SpeechToText {
     this.stopped = false
     this.stopping = false
     this.sectioned = false
+    this.levels = []
     this.phase = 'decoding'
     if (this.#stop) Atomics.store(this.#stop, 0, 0)
     void this.#keepAwake()
@@ -177,6 +181,7 @@ export class SpeechToText {
       try {
         const audio = await decodeAudioFile(file)
         this.duration = audio.length / SAMPLE_RATE
+        this.levels = levelsPerSecond(audio)
         this.#started()
         // Transfer (not copy) the samples to the worker.
         this.#send({ type: 'transcribe', audio, language, ...boostField, stop: this.#stop }, [audio.buffer])
@@ -258,8 +263,16 @@ export class SpeechToText {
         break
       case 'duration':
         this.duration = msg.seconds
+        this.levels = new Array<number>(Math.ceil(msg.seconds)).fill(NaN)
         this.#started()
         break
+      case 'levels': {
+        const levels = this.levels.slice()
+        const from = Math.round(msg.start)
+        msg.values.forEach((v, i) => (levels[from + i] = v))
+        this.levels = levels
+        break
+      }
       case 'partial':
         this.previewText = msg.text
         this.progress = msg.progress

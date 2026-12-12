@@ -8,7 +8,7 @@ import { deleteOnnxCache, isOnnxCached, loadCtc, loadRnnt } from './engines/onnx
 import { deletePaxaCache, isPaxaCached, loadPaxa } from './engines/paxa'
 import type { Engine } from './engines/types'
 import { deleteWhisperCache, isWhisperCached, loadWhisper } from './engines/whisper'
-import { SAMPLE_RATE } from './audio'
+import { levelsPerSecond, SAMPLE_RATE } from './audio'
 import { LongAudio, quietCut } from './long-audio'
 import { findModel } from './models'
 import type { Segment, WorkerRequest, WorkerResponse } from './protocol'
@@ -127,6 +127,7 @@ async function transcribeFile(file: File, language: string | null, boost: string
       const last = start + SECTION_S + SEARCH_S >= duration - 0.05
       const cut = last ? samples.length : quietCut(samples, SECTION_S * SAMPLE_RATE)
       const length = cut / SAMPLE_RATE
+      post({ type: 'levels', start, values: levelsPerSecond(samples.subarray(0, cut)) })
 
       const result = await engine.transcribe(
         samples.subarray(0, cut),

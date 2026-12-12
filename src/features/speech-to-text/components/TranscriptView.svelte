@@ -2,9 +2,9 @@
   import { baseName, downloadText } from '$shared/download'
   import { formatDuration } from '$shared/format'
   import Icon from '$shared/ui/Icon.svelte'
-  import ProgressBar from '$shared/ui/ProgressBar.svelte'
   import { timestamp, toSrt, toTxt, toVtt } from '../subtitles'
   import type { SpeechToText } from '../stt.svelte'
+  import ProgressWave from './ProgressWave.svelte'
 
   let { stt }: { stt: SpeechToText } = $props()
 
@@ -56,7 +56,7 @@
         <span class="progress-pct">{Math.round(stt.progress * 100)}%</span>
       {/if}
     </div>
-    <ProgressBar value={stt.phase === 'decoding' ? null : stt.progress} label="กำลังแปลงเสียง" />
+    <ProgressWave {stt} />
     {#if stt.sectioned || stt.canStop}
       <div class="progress-foot">
         <span class="progress-note">

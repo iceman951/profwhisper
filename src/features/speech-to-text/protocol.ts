@@ -29,6 +29,8 @@ export type WorkerResponse =
   | { type: 'deleted'; modelId: string }
   /** Long recordings: the file is open and this long (seconds); sections follow. */
   | { type: 'duration'; seconds: number }
+  /** Long recordings: loudness of each second from `start` (seconds), sent as each section is read. */
+  | { type: 'levels'; start: number; values: number[] }
   /** `text` previews the section being worked on; `progress` (0..1) covers the whole file. */
   | { type: 'partial'; text: string; progress: number }
   /** Long recordings: one finished section, times already relative to the start of the file. */
