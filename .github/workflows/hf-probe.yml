@@ -1,0 +1,39 @@
+# Look up models on the Hugging Face Hub (files, sizes, license, card) before writing a conversion.
+name: Probe Hugging Face models
+
+on:
+  workflow_dispatch:
+    inputs:
+      terms:
+        description: Search terms, comma separated
+        default: ''
+      authors:
+        description: Hub authors to list, comma separated
+        default: ''
+      repos:
+        description: Exact repo ids, comma separated
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      HF_HUB_DISABLE_PROGRESS_BARS: '1'
+    steps:
+      - name: Checkout
+        run: git clone --depth 1 --branch "${{ github.ref_name }}" "https://github.com/${{ github.repository }}" .
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q huggingface_hub
+      - name: Probe
+        env:
+          TERMS: ${{ inputs.terms }}
+          AUTHORS: ${{ inputs.authors }}
+          REPOS: ${{ inputs.repos }}
+        run: python scripts/convert/hf_probe.py "$TERMS" "$AUTHORS" "$REPOS"
