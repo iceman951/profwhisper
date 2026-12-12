@@ -1,0 +1,12 @@
+# Cloudflare Pages headers
+# COOP/COEP => crossOriginIsolated => ONNX Runtime WASM can use multiple threads (much faster on CPU).
+# "credentialless" still lets us fetch models from Hugging Face and the runtime from jsDelivr (both send CORS headers).
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: credentialless
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+# Vite emits content-hashed filenames, so these can be cached forever.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
