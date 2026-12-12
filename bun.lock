@@ -6,6 +6,7 @@
       "name": "profwhisper",
       "dependencies": {
         "@huggingface/transformers": "^4.3.2",
+        "@paxalabs/poopeyasr": "0.2.0",
         "onnxruntime-web": "1.31.0-dev.20260914-8d85527a0",
       },
       "devDependencies": {
@@ -93,6 +94,8 @@
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
     "@oxc-project/types": ["@oxc-project/types@0.161.0", "", {}, "sha512-9vJdwWhmlmA/bqykS4fdREI7aDvCjoYucXAB8ARsIZWFLx/1NeNXhTPgQab6ZuDp99exJXBlY1mY/oJf7rXYqg=="],
+
+    "@paxalabs/poopeyasr": ["@paxalabs/poopeyasr@0.2.0", "", {}, "sha512-YOmjkcXNolVsx44sp+AgjBFlczMXBcLayoOT3v/T7zuJdDzrBO8MW7BUrPj+Zza0+Qq7C96aXTzBcVynljH0Gw=="],
 
     "@protobufjs/aspromise": ["@protobufjs/aspromise@1.1.2", "", {}, "sha512-j+gKExEuLmKwvz3OgROXtrJ2UG2x8Ch2YZUxahh+s1F2HZ+wAceUNLkvy6zKCPVRkU++ZWQrdxsUeQXmcg4uoQ=="],
 

@@ -38,6 +38,9 @@
       <p class="desc">{model.description}</p>
 
       <div class="meta">
+        <span class="pill" data-variant="neutral" title="อัตราตัวอักษรผิดบน Thai ASR Leaderboard (ยิ่งน้อยยิ่งแม่น)">
+          ผิด {model.cer.toFixed(1)}%
+        </span>
         {#if cached}
           <span class="pill">
             <span class="dot" aria-hidden="true"></span>
@@ -199,6 +202,8 @@
   .meta {
     margin-top: auto;
     display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
     align-items: center;
     justify-content: flex-start;
   }

@@ -22,6 +22,8 @@ interface BaseModel {
   sizeMB: Record<Backend, number>
   /** Shown as a "แนะนำ" badge. */
   recommended?: boolean
+  /** Weighted CER (%) on the Thai ASR Leaderboard (thai-asr-leaderboard.visai.ai, offline, Isan ignored). */
+  cer: number
   /** Original authors, for the credit line (required by CC BY-SA and friends). */
   credit: { name: string; url: string; license: string }
 }
@@ -50,24 +52,18 @@ export interface RnntModel extends BaseModel {
   vocab: string
 }
 
-export type SttModel = WhisperModel | CtcModel | RnntModel
+/** Paxa PoopeyASR, run by its own engine (@paxalabs/poopeyasr), weights from Paxa's server. */
+export interface PaxaModel extends BaseModel {
+  engine: 'paxa'
+}
+
+export type SttModel = WhisperModel | CtcModel | RnntModel | PaxaModel
 /** Models run directly on onnxruntime-web (not transformers.js). */
 export type OnnxModel = CtcModel | RnntModel
 
 /** Every file an ONNX model needs, vocab first. */
 export const onnxFiles = (m: OnnxModel): string[] =>
   m.engine === 'ctc' ? [m.vocab, m.onnx] : [m.vocab, m.encoder, m.decoder, m.joiner]
-
-/**
- * Whisper precision per backend (tiny/base).
- * - WASM (CPU): 8-bit quantized = smallest download, fast on CPU.
- * - WebGPU: fp32 encoder + 4-bit decoder. Benchmarked on whisper-base (60 s English clip):
- *   fp32+q4 3.6 s, fp16+fp16 3.4 s (but bigger and needs shader-f16), fp32+q8 9.9 s, q8+q8 15.4 s.
- */
-const WHISPER_SMALL_DTYPES: Record<Backend, Record<string, DataType>> = {
-  wasm: { encoder_model: 'q8', decoder_model_merged: 'q8' },
-  webgpu: { encoder_model: 'fp32', decoder_model_merged: 'q4' },
-}
 
 /** Big models: 4-bit weights everywhere (runs on WebGPU and WASM, ~4x smaller than fp32). */
 const Q4: Record<string, DataType> = { encoder_model: 'q4', decoder_model_merged: 'q4' }
@@ -77,7 +73,8 @@ export const STT_MODELS: SttModel[] = [
     engine: 'ctc',
     id: `${HF_OWNER}/visai-openspeech-ctc-web`,
     name: 'VISAI OpenSpeech',
-    description: 'โมเดลไทยโดยเฉพาะ (337M) เร็วมากเพราะถอดแบบ CTC ไม่ต้องเดาทีละคำ',
+    description: 'โมเดลไทย 337M เล็ก เร็วมาก และแม่น เหมาะเป็นตัวเริ่มต้น',
+    cer: 15.5,
     sizeMB: { wasm: 170, webgpu: 170 },
     onnx: 'onnx/encoder_ctc_q4.onnx',
     vocab: 'vocab.json',
@@ -90,56 +87,10 @@ export const STT_MODELS: SttModel[] = [
   },
   {
     engine: 'whisper',
-    id: 'onnx-community/whisper-tiny',
-    name: 'Whisper Tiny',
-    description: 'เล็กและเร็วที่สุด เหมาะกับภาษาอังกฤษเสียงชัด ๆ (ภาษาไทยยังไม่ค่อยแม่น)',
-    sizeMB: { wasm: 44, webgpu: 122 },
-    dtype: WHISPER_SMALL_DTYPES,
-    credit: { name: 'OpenAI Whisper', url: 'https://huggingface.co/openai/whisper-tiny', license: 'Apache-2.0' },
-  },
-  {
-    engine: 'whisper',
-    id: 'onnx-community/whisper-base',
-    name: 'Whisper Base',
-    description: 'แม่นกว่า Tiny ชัดเจน ภาษาไทยพออ่านได้',
-    sizeMB: { wasm: 80, webgpu: 209 },
-    dtype: WHISPER_SMALL_DTYPES,
-    credit: { name: 'OpenAI Whisper', url: 'https://huggingface.co/openai/whisper-base', license: 'Apache-2.0' },
-  },
-  {
-    engine: 'rnnt',
-    id: `${HF_OWNER}/pathumma-asr-0.6b-web`,
-    name: 'Pathumma ASR',
-    description: 'โมเดลไทยจาก NECTEC (600M) แบบ RNN-T เร็วมาก แม้ใช้ CPU และไม่หลอนคำซ้ำแบบ Whisper',
-    sizeMB: { wasm: 465, webgpu: 465 },
-    encoder: 'onnx/encoder_q4.onnx',
-    decoder: 'onnx/decoder.onnx',
-    joiner: 'onnx/joiner.onnx',
-    vocab: 'vocab.json',
-    credit: {
-      name: 'NECTEC (Pathumma)',
-      url: 'https://huggingface.co/nectec/Pathumma-asr-streaming-th-0.6b',
-      license: 'NVIDIA Open Model License',
-    },
-  },
-  {
-    engine: 'whisper',
-    id: `${HF_OWNER}/typhoon-whisper-turbo-ONNX`,
-    name: 'Typhoon Whisper Turbo',
-    description: 'Whisper large-v3-turbo ที่ฝึกภาษาไทยโดย SCB 10X (809M) แม่นใกล้ OpenThai ใส่เว้นวรรคอ่านง่าย ควรใช้กับ WebGPU',
-    sizeMB: { wasm: 800, webgpu: 800 },
-    dtype: { wasm: Q4, webgpu: Q4 },
-    credit: {
-      name: 'Typhoon (SCB 10X)',
-      url: 'https://huggingface.co/typhoon-ai/typhoon-whisper-turbo',
-      license: 'MIT',
-    },
-  },
-  {
-    engine: 'whisper',
     id: `${HF_OWNER}/OpenThai2.1-ASR-Offline-ONNX`,
-    name: 'OpenThai2.1 ASR',
-    description: 'Whisper large-v3-turbo ที่ฝึกภาษาไทยเพิ่ม (809M) แม่นที่สุด แต่ไฟล์ใหญ่ ควรใช้กับ WebGPU',
+    name: 'OpenThai2.1 ASR Offline',
+    description: 'Whisper large-v3-turbo ฝึกภาษาไทย (809M) แม่นที่สุด แต่ไฟล์ใหญ่และช้าบน CPU ควรใช้กับ WebGPU',
+    cer: 14.0,
     sizeMB: { wasm: 800, webgpu: 800 },
     dtype: { wasm: Q4, webgpu: Q4 },
     credit: {
@@ -147,6 +98,95 @@ export const STT_MODELS: SttModel[] = [
       url: 'https://huggingface.co/iapp/OpenThai2.1-ASR-Offline-20261212',
       license: 'OpenThai Community License 1.1',
     },
+  },
+  {
+    engine: 'rnnt',
+    id: `${HF_OWNER}/pruksa-v3-web`,
+    name: 'Genius-Tree Pruksa v3.0',
+    description: 'FastConformer-RNNT ไทย/อังกฤษ (618M) ต่อยอดจาก Pathumma แม่นอันดับสอง และเร็ว',
+    cer: 14.8,
+    sizeMB: { wasm: 465, webgpu: 465 },
+    encoder: 'onnx/encoder_q4.onnx',
+    decoder: 'onnx/decoder.onnx',
+    joiner: 'onnx/joiner.onnx',
+    vocab: 'vocab.json',
+    credit: { name: 'Genius-Tree', url: 'https://huggingface.co/geniustree/pruksa', license: 'CC BY-SA 4.0' },
+  },
+  {
+    engine: 'paxa',
+    id: 'paxalabs/paxa-poopeyasr-50m',
+    name: 'Paxa PoopeyASR',
+    description: 'จิ๋วแต่แม่น (50M) ไฟล์ 57MB เร็วมากแม้ใช้ CPU มีเวลาของทุกคำ',
+    cer: 16.2,
+    sizeMB: { wasm: 57, webgpu: 57 },
+    credit: { name: 'Paxa PoopeyASR by Paxa Labs', url: 'https://paxalabs.com/models/paxa-poopeyasr', license: 'CC BY-SA 4.0' },
+  },
+  {
+    engine: 'rnnt',
+    id: `${HF_OWNER}/pathumma-asr-rnnt-0.6b-web`,
+    name: 'Pathumma ASR RNNT 0.6B',
+    description: 'โมเดลไทย/อังกฤษจาก NECTEC (600M) ทนเสียงรบกวน เร็วแม้ใช้ CPU',
+    cer: 16.6,
+    sizeMB: { wasm: 465, webgpu: 465 },
+    encoder: 'onnx/encoder_q4.onnx',
+    decoder: 'onnx/decoder.onnx',
+    joiner: 'onnx/joiner.onnx',
+    vocab: 'vocab.json',
+    credit: { name: 'NECTEC (Pathumma)', url: 'https://huggingface.co/nectec/Pathumma-asr-rnnt-0.6b', license: 'CC BY 4.0' },
+  },
+  {
+    engine: 'rnnt',
+    id: `${HF_OWNER}/pathumma-stt-fastconformer-rnnt-large-web`,
+    name: 'Pathumma STT FastConformer Large',
+    description: 'รุ่นเล็กของ Pathumma (114M) โหลดไวกว่ามาก',
+    cer: 19.1,
+    sizeMB: { wasm: 171, webgpu: 171 },
+    encoder: 'onnx/encoder_q8.onnx',
+    decoder: 'onnx/decoder.onnx',
+    joiner: 'onnx/joiner.onnx',
+    vocab: 'vocab.json',
+    credit: {
+      name: 'NECTEC (Pathumma)',
+      url: 'https://huggingface.co/nectec/Pathumma-stt-th-fastconformer-rnnt-large',
+      license: 'CC BY 4.0',
+    },
+  },
+  {
+    engine: 'rnnt',
+    id: `${HF_OWNER}/OpenThai2.1-ASR-Edge-web`,
+    name: 'OpenThai2.1 ASR Edge',
+    description: 'เล็กที่สุด (33M) สำหรับเครื่องสเปกต่ำ โหลดเร็วมาก',
+    cer: 20.6,
+    sizeMB: { wasm: 68, webgpu: 68 },
+    encoder: 'onnx/encoder_q8.onnx',
+    decoder: 'onnx/decoder.onnx',
+    joiner: 'onnx/joiner.onnx',
+    vocab: 'vocab.json',
+    credit: {
+      name: 'iApp Technology (OpenThai)',
+      url: 'https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205',
+      license: 'OpenThai Community License 1.1',
+    },
+  },
+  {
+    engine: 'whisper',
+    id: `${HF_OWNER}/typhoon-whisper-turbo-ONNX`,
+    name: 'Typhoon Whisper Turbo',
+    description: 'Whisper large-v3-turbo ฝึกภาษาไทยโดย SCB 10X (809M) ใส่เว้นวรรคอ่านง่าย ควรใช้กับ WebGPU',
+    cer: 22.2,
+    sizeMB: { wasm: 800, webgpu: 800 },
+    dtype: { wasm: Q4, webgpu: Q4 },
+    credit: { name: 'Typhoon (SCB 10X)', url: 'https://huggingface.co/typhoon-ai/typhoon-whisper-turbo', license: 'MIT' },
+  },
+  {
+    engine: 'whisper',
+    id: `${HF_OWNER}/lomasub-open-ONNX`,
+    name: 'Lomasub-open',
+    description: 'Whisper small ฝึกภาษาไทย (166M) เด่นเรื่องเสียงจากทีวีและวิดีโอ',
+    cer: 22.6,
+    sizeMB: { wasm: 280, webgpu: 280 },
+    dtype: { wasm: Q4, webgpu: Q4 },
+    credit: { name: 'Loma Sub', url: 'https://huggingface.co/lomasub/lomasub-open', license: 'Apache-2.0' },
   },
 ]
 
