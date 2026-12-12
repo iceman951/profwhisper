@@ -19,7 +19,8 @@
     "vite": "^8.4.0"
   },
   "dependencies": {
-    "@huggingface/transformers": "^4.3.2"
+    "@huggingface/transformers": "^4.3.2",
+    "onnxruntime-web": "1.31.0-dev.20260914-8d85527a0"
   },
-  "description": "Run open AI models right in the browser \u2014 fast, light, simple."
+  "description": "Run open AI models right in the browser — fast, light, simple."
 }

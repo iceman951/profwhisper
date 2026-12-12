@@ -2,13 +2,14 @@
   import { formatBytes } from '$shared/format'
   import Icon from '$shared/ui/Icon.svelte'
   import ProgressBar from '$shared/ui/ProgressBar.svelte'
-  import { STT_MODELS } from '../models'
+  import { findModel, STT_MODELS } from '../models'
   import type { SpeechToText } from '../stt.svelte'
 
   let { stt }: { stt: SpeechToText } = $props()
 
   const backend = $derived(stt.backend ?? 'wasm')
   const downloading = $derived(stt.phase === 'downloading')
+  const selectedModel = $derived(stt.modelId ? findModel(stt.modelId) : undefined)
 </script>
 
 <div class="models" role="radiogroup" aria-label="เลือกโมเดล">
@@ -77,6 +78,13 @@
   </p>
 {:else}
   <p class="helper">ดาวน์โหลดครั้งแรกครั้งเดียว หลังจากนั้นเบราว์เซอร์จะจำไว้ให้อัตโนมัติ</p>
+{/if}
+
+{#if selectedModel}
+  <p class="credit">
+    โมเดลโดย <a href={selectedModel.credit.url} target="_blank" rel="noreferrer">{selectedModel.credit.name}</a>
+    · สัญญาอนุญาต {selectedModel.credit.license}
+  </p>
 {/if}
 
 <style>
@@ -230,6 +238,17 @@
     gap: 8px;
     font-size: 0.84rem;
     color: var(--text-2);
+  }
+
+  .credit {
+    margin: 0;
+    font-size: var(--font-size-sm);
+    color: var(--muted);
+  }
+
+  .credit a {
+    color: var(--text-2);
+    text-underline-offset: 2px;
   }
 
   .helper {
