@@ -91,7 +91,8 @@ jobs:
         run: python reference.py "$SOURCE_MODEL" samples/sample0.f32
 
       - name: Upload to Hugging Face
-        if: github.event_name == 'workflow_dispatch' && inputs.target_repo != ''
+        # PR runs upload to <hf-user>/<default name> once all tests above pass.
+        if: github.event_name == 'pull_request' || inputs.target_repo != ''
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           TARGET_REPO: ${{ inputs.target_repo }}

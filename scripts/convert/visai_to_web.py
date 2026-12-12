@@ -15,7 +15,7 @@ from pathlib import Path
 
 import onnx
 import sentencepiece as spm
-from huggingface_hub import hf_hub_download, snapshot_download
+from huggingface_hub import HfApi, hf_hub_download, snapshot_download
 from onnxruntime.quantization.matmul_nbits_quantizer import MatMulNBitsQuantizer
 
 
@@ -34,7 +34,11 @@ def main() -> None:
     spec = json.loads((out / "spec.json").read_text())
     print("graphs:", json.dumps(spec.get("graphs", {}), indent=1))
 
-    name = spec["graphs"].get("encoder_ctc.fp32", "encoder5_ctc.fp32.onnx")
+    # spec.json can list graphs a trimmed package doesn't ship: take the first CTC encoder that exists.
+    files = set(HfApi().list_repo_files(args.model))
+    roles = [r for r in spec["graphs"] if r.endswith("_ctc.fp32") and r.startswith("encoder")]
+    name = next(spec["graphs"][r] for r in sorted(roles, reverse=True) if spec["graphs"][r] in files)
+    print("using", name)
     src = Path(hf_hub_download(args.model, name))
     fp32 = out / "onnx" / "encoder_ctc.onnx"
     shutil.copy(src, fp32)

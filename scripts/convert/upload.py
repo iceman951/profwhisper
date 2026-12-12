@@ -5,7 +5,9 @@ from pathlib import Path
 
 from huggingface_hub import HfApi
 
-out, source, target = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+out, source, target = Path(sys.argv[1]), sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else ""
+if not target:  # default: <token owner>/OpenThai2.1-ASR-Offline-ONNX
+    target = f"{HfApi().whoami()['name']}/OpenThai2.1-ASR-Offline-ONNX"
 
 src_card = (out / "SOURCE_README.md").read_text(encoding="utf-8") if (out / "SOURCE_README.md").exists() else ""
 front = re.match(r"^---\n(.*?)\n---", src_card, re.S)

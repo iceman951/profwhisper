@@ -4,7 +4,9 @@ from pathlib import Path
 
 from huggingface_hub import HfApi
 
-out, source, target = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+out, source, target = Path(sys.argv[1]), sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else ""
+if not target:  # default: <token owner>/visai-openspeech-ctc-web
+    target = f"{HfApi().whoami()['name']}/visai-openspeech-ctc-web"
 (out / "README.md").write_text(f"""---
 license: cc-by-sa-4.0
 base_model: {source}
