@@ -30,7 +30,7 @@ page.on('pageerror', (e) => errors.push(String(e).slice(0, 500)))
 
 await page.goto(url)
 const t0 = Date.now()
-await page.getByRole('button', { name: new RegExp(modelText) }).first().click()
+await page.getByRole('radio', { name: new RegExp(modelText) }).first().click()
 await page.getByRole('button', { name: 'แปลงเป็นข้อความ' }).waitFor()
 await page.locator('input[type=file]').setInputFiles(audio)
 const convert = page.getByRole('button', { name: 'แปลงเป็นข้อความ' })
