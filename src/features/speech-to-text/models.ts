@@ -41,7 +41,22 @@ export interface CtcModel extends BaseModel {
   vocab: string
 }
 
-export type SttModel = WhisperModel | CtcModel
+/** RNN-Transducer models (encoder + decoder + joiner graphs), run by engines/rnnt.ts on onnxruntime-web. */
+export interface RnntModel extends BaseModel {
+  engine: 'rnnt'
+  encoder: string
+  decoder: string
+  joiner: string
+  vocab: string
+}
+
+export type SttModel = WhisperModel | CtcModel | RnntModel
+/** Models run directly on onnxruntime-web (not transformers.js). */
+export type OnnxModel = CtcModel | RnntModel
+
+/** Every file an ONNX model needs, vocab first. */
+export const onnxFiles = (m: OnnxModel): string[] =>
+  m.engine === 'ctc' ? [m.vocab, m.onnx] : [m.vocab, m.encoder, m.decoder, m.joiner]
 
 /**
  * Whisper precision per backend (tiny/base).
@@ -88,6 +103,22 @@ export const STT_MODELS: SttModel[] = [
       name: 'VISAI AI',
       url: 'https://huggingface.co/VISAI-AI/visai-openspeech-offline-flash-preview',
       license: 'CC BY-SA 4.0',
+    },
+  },
+  {
+    engine: 'rnnt',
+    id: `${HF_OWNER}/pathumma-asr-0.6b-web`,
+    name: 'Pathumma ASR',
+    description: 'โมเดลไทยจาก NECTEC (600M) แบบ RNN-T แม่นและไม่หลอนคำซ้ำแบบ Whisper',
+    sizeMB: { wasm: 400, webgpu: 400 },
+    encoder: 'onnx/encoder_q4.onnx',
+    decoder: 'onnx/decoder.onnx',
+    joiner: 'onnx/joiner.onnx',
+    vocab: 'vocab.json',
+    credit: {
+      name: 'NECTEC (Pathumma)',
+      url: 'https://huggingface.co/nectec/Pathumma-asr-streaming-th-0.6b',
+      license: 'NVIDIA Open Model License',
     },
   },
   {

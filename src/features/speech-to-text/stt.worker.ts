@@ -4,7 +4,7 @@
  * Talks to the page only through the typed messages in ./protocol.ts; each model family lives in engines/.
  */
 import { detectBackend, type Backend } from '$shared/device'
-import { isCtcCached, loadCtc } from './engines/ctc-web'
+import { isOnnxCached, loadCtc, loadRnnt } from './engines/onnx-web'
 import type { Engine } from './engines/types'
 import { isWhisperCached, loadWhisper } from './engines/whisper'
 import { findModel } from './models'
@@ -29,7 +29,7 @@ async function checkCache(modelIds: string[]) {
   for (const id of modelIds) {
     const model = findModel(id)
     if (!model) continue
-    const ok = model.engine === 'whisper' ? await isWhisperCached(model, backend) : await isCtcCached(model)
+    const ok = model.engine === 'whisper' ? await isWhisperCached(model, backend) : await isOnnxCached(model)
     if (ok) cached.push(id)
   }
   post({ type: 'cached', modelIds: cached })
@@ -46,7 +46,11 @@ async function load(modelId: string) {
 
   const onDownload = (loaded: number, total: number) => post({ type: 'download', loaded, total })
   const engine =
-    model.engine === 'whisper' ? await loadWhisper(model, backend, onDownload) : await loadCtc(model, backend, onDownload)
+    model.engine === 'whisper'
+      ? await loadWhisper(model, backend, onDownload)
+      : model.engine === 'ctc'
+        ? await loadCtc(model, backend, onDownload)
+        : await loadRnnt(model, backend, onDownload)
 
   current = { modelId, engine }
   post({ type: 'ready', modelId })
