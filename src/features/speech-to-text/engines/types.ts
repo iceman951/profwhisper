@@ -7,6 +7,7 @@ export interface Engine {
     audio: Float32Array,
     language: string | null,
     onProgress: (preview: string, progress: number) => void,
+    boost?: string[],
   ): Promise<{ text: string; segments: Segment[] }>
   dispose(): Promise<void>
 }

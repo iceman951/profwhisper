@@ -4,7 +4,7 @@
  */
 import type { Backend } from '$shared/device'
 import { decodeAudioFile, probeDuration, SAMPLE_RATE } from './audio'
-import { DEFAULT_MODEL_ID, STT_MODELS } from './models'
+import { DEFAULT_MODEL_ID, findModel, STT_MODELS } from './models'
 import type { Segment, WorkerRequest, WorkerResponse } from './protocol'
 
 /**
@@ -22,11 +22,33 @@ export function isLongFile(duration: number, size: number): boolean {
 
 export type Phase = 'idle' | 'downloading' | 'ready' | 'decoding' | 'transcribing' | 'done' | 'error'
 
+const STORAGE_KEY = 'profwhisper.model'
+
+function loadSavedModelId(): string {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY)
+    if (saved && findModel(saved)) return saved
+  } catch {
+    // Ignore storage errors (private mode / disabled storage).
+  }
+  return DEFAULT_MODEL_ID
+}
+
+function saveModelId(modelId: string) {
+  try {
+    localStorage.setItem(STORAGE_KEY, modelId)
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
 export class SpeechToText {
   backend = $state<Backend | null>(null)
   cachedModelIds = $state<string[]>([])
 
-  modelId = $state<string | null>(null)
+  modelId = $state<string>(loadSavedModelId())
+  loadedModelId = $state<string | null>(null)
+  deletingModelId = $state<string | null>(null)
   phase = $state<Phase>('idle')
   error = $state<string | null>(null)
 
@@ -59,12 +81,18 @@ export class SpeechToText {
       : null,
   )
 
-  /** True once the selected model is in memory and can transcribe. */
-  modelReady = $derived(this.phase !== 'idle' && this.phase !== 'downloading' && this.modelId !== null)
-  busy = $derived(this.phase === 'downloading' || this.phase === 'decoding' || this.phase === 'transcribing')
+  /** True once the currently selected model is loaded in memory and ready to transcribe. */
+  modelReady = $derived(this.loadedModelId === this.modelId && this.phase !== 'downloading')
+  busy = $derived(
+    this.phase === 'downloading' ||
+      this.phase === 'decoding' ||
+      this.phase === 'transcribing' ||
+      this.deletingModelId !== null,
+  )
 
   #worker: Worker
   #startedAt = 0
+  #pending: { file: File; language: string | null; boost: string[] } | null = null
   /** Shared stop flag the worker checks while it runs (needs cross-origin isolation, which _headers sets). */
   #stop = typeof SharedArrayBuffer !== 'undefined' && crossOriginIsolated ? new Int32Array(new SharedArrayBuffer(4)) : null
   #wakeLock: WakeLockSentinel | null = null
@@ -87,16 +115,49 @@ export class SpeechToText {
   selectModel(modelId: string) {
     if (this.busy || modelId === this.modelId) return
     this.modelId = modelId
+    saveModelId(modelId)
+    this.error = null
+    if (this.cachedModelIds.includes(modelId)) {
+      this.#loadModel(modelId)
+    } else {
+      this.phase = this.loadedModelId === modelId ? 'ready' : 'idle'
+    }
+  }
+
+  downloadModel(modelId: string) {
+    if (this.busy) return
+    this.modelId = modelId
+    saveModelId(modelId)
+    this.#loadModel(modelId)
+  }
+
+  deleteModel(modelId: string) {
+    if (this.busy || !this.cachedModelIds.includes(modelId)) return
+    this.error = null
+    this.deletingModelId = modelId
+    this.#send({ type: 'delete-cache', modelId })
+  }
+
+  async transcribe(file: File, language: string | null, boost: string[] = []) {
+    if (this.busy) return
+    this.file = file
+    this.error = null
+    if (!this.modelReady) {
+      this.#pending = { file, language, boost }
+      this.#loadModel(this.modelId)
+      return
+    }
+    await this.#runTranscribe(file, language, boost)
+  }
+
+  #loadModel(modelId: string) {
     this.error = null
     this.download = { loaded: 0, total: 0 }
     this.phase = 'downloading'
     this.#send({ type: 'load', modelId })
   }
 
-  async transcribe(file: File, language: string | null) {
-    if (!this.modelReady || this.busy) return
-    this.file = file
-    this.error = null
+  async #runTranscribe(file: File, language: string | null, boost: string[]) {
     this.text = ''
     this.segments = []
     this.previewText = ''
@@ -109,6 +170,7 @@ export class SpeechToText {
     this.phase = 'decoding'
     if (this.#stop) Atomics.store(this.#stop, 0, 0)
     void this.#keepAwake()
+    const boostField = boost.length ? { boost } : {}
 
     const duration = await probeDuration(file)
     if (!isLongFile(duration, file.size)) {
@@ -117,7 +179,7 @@ export class SpeechToText {
         this.duration = audio.length / SAMPLE_RATE
         this.#started()
         // Transfer (not copy) the samples to the worker.
-        this.#send({ type: 'transcribe', audio, language, stop: this.#stop }, [audio.buffer])
+        this.#send({ type: 'transcribe', audio, language, ...boostField, stop: this.#stop }, [audio.buffer])
         return
       } catch {
         // The browser can't decode it (or ran out of memory): let ffmpeg try, a section at a time.
@@ -125,7 +187,7 @@ export class SpeechToText {
     }
     this.sectioned = true
     if (Number.isFinite(duration)) this.duration = duration
-    this.#send({ type: 'transcribe-file', file, language, stop: this.#stop })
+    this.#send({ type: 'transcribe-file', file, language, ...boostField, stop: this.#stop })
   }
 
   /** Stop early. The worker finishes the step it is on and hands back what's transcribed so far. */
@@ -167,15 +229,32 @@ export class SpeechToText {
         break
       case 'cached':
         this.cachedModelIds = msg.modelIds
-        // Pick the default model for the user, but only when it costs no download.
-        if (this.modelId === null && msg.modelIds.includes(DEFAULT_MODEL_ID)) this.selectModel(DEFAULT_MODEL_ID)
+        // Auto-load the user's preferred/default model only when it is already cached.
+        if (this.loadedModelId === null && msg.modelIds.includes(this.modelId)) {
+          this.#loadModel(this.modelId)
+        }
         break
       case 'download':
         this.download = { loaded: msg.loaded, total: msg.total }
         break
       case 'ready':
-        this.phase = 'ready'
+        this.loadedModelId = msg.modelId
         if (!this.cachedModelIds.includes(msg.modelId)) this.cachedModelIds = [...this.cachedModelIds, msg.modelId]
+        if (this.#pending) {
+          const job = this.#pending
+          this.#pending = null
+          void this.#runTranscribe(job.file, job.language, job.boost)
+        } else {
+          this.phase = 'ready'
+        }
+        break
+      case 'deleted':
+        this.deletingModelId = null
+        this.cachedModelIds = this.cachedModelIds.filter((id) => id !== msg.modelId)
+        if (this.loadedModelId === msg.modelId) {
+          this.loadedModelId = null
+          if (this.phase === 'ready') this.phase = 'idle'
+        }
         break
       case 'duration':
         this.duration = msg.seconds
@@ -217,13 +296,13 @@ export class SpeechToText {
   #fail(message: string) {
     this.#release()
     this.stopping = false
-    // A failed download leaves no usable model; a failed transcription keeps the model loaded.
-    if (this.phase === 'downloading') {
-      this.modelId = null
-      if (/fetch|network/i.test(message)) message = 'ดาวน์โหลดโมเดลไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองเลือกโมเดลอีกครั้ง'
+    this.#pending = null
+    this.deletingModelId = null
+    if (this.phase === 'downloading' && /fetch|network/i.test(message)) {
+      message = 'ดาวน์โหลดโมเดลไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง'
     }
     this.error = message
-    this.phase = this.modelId ? 'error' : 'idle'
+    this.phase = this.loadedModelId ? 'error' : 'idle'
   }
 
   #send(msg: WorkerRequest, transfer: Transferable[] = []) {

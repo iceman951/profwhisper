@@ -195,4 +195,6 @@ export const DEFAULT_MODEL_ID = STT_MODELS[0].id
 
 export const findModel = (id: string): SttModel | undefined => STT_MODELS.find((m) => m.id === id)
 
+export const supportsBoost = (m: SttModel): boolean => m.engine !== 'ctc'
+
 export const TASK = 'automatic-speech-recognition'

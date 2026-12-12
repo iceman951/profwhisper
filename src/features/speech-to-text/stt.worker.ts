@@ -4,10 +4,10 @@
  * Talks to the page only through the typed messages in ./protocol.ts; each model family lives in engines/.
  */
 import { detectBackend, type Backend } from '$shared/device'
-import { isOnnxCached, loadCtc, loadRnnt } from './engines/onnx-web'
-import { isPaxaCached, loadPaxa } from './engines/paxa'
+import { deleteOnnxCache, isOnnxCached, loadCtc, loadRnnt } from './engines/onnx-web'
+import { deletePaxaCache, isPaxaCached, loadPaxa } from './engines/paxa'
 import type { Engine } from './engines/types'
-import { isWhisperCached, loadWhisper } from './engines/whisper'
+import { deleteWhisperCache, isWhisperCached, loadWhisper } from './engines/whisper'
 import { SAMPLE_RATE } from './audio'
 import { LongAudio, quietCut } from './long-audio'
 import { findModel } from './models'
@@ -70,20 +70,39 @@ async function load(modelId: string) {
   post({ type: 'ready', modelId })
 }
 
+async function deleteCache(modelId: string) {
+  const model = findModel(modelId)
+  if (!model) return
+  const backend = await getBackend()
+  if (current?.modelId === modelId) {
+    await current.engine.dispose()
+    current = null
+  }
+  if (model.engine === 'whisper') await deleteWhisperCache(model, backend)
+  else if (model.engine === 'paxa') await deletePaxaCache()
+  else await deleteOnnxCache(model)
+  post({ type: 'deleted', modelId })
+}
+
 /** Thrown from a progress callback to abandon the current run when the user presses stop. */
 class Stopped extends Error {}
 
 const isStopped = (stop: Int32Array | null) => stop !== null && Atomics.load(stop, 0) === 1
 
-async function transcribe(audio: Float32Array, language: string | null, stop: Int32Array | null) {
+async function transcribe(audio: Float32Array, language: string | null, boost: string[] | undefined, stop: Int32Array | null) {
   if (!current) throw new Error('ยังไม่ได้โหลดโมเดล')
   let preview = ''
   try {
-    const result = await current.engine.transcribe(audio, language, (text, progress) => {
-      if (isStopped(stop)) throw new Stopped()
-      preview = text
-      post({ type: 'partial', text, progress })
-    })
+    const result = await current.engine.transcribe(
+      audio,
+      language,
+      (text, progress) => {
+        if (isStopped(stop)) throw new Stopped()
+        preview = text
+        post({ type: 'partial', text, progress })
+      },
+      boost,
+    )
     post({ type: 'result', ...result, stopped: false })
   } catch (err) {
     if (!(err instanceof Stopped)) throw err
@@ -92,7 +111,7 @@ async function transcribe(audio: Float32Array, language: string | null, stop: In
 }
 
 /** Long recordings: decode + transcribe one section at a time, so memory stays the same for 10 minutes or 6 hours. */
-async function transcribeFile(file: File, language: string | null, stop: Int32Array | null) {
+async function transcribeFile(file: File, language: string | null, boost: string[] | undefined, stop: Int32Array | null) {
   if (!current) throw new Error('ยังไม่ได้โหลดโมเดล')
   const { engine } = current
   const audio = await LongAudio.open(file)
@@ -109,10 +128,15 @@ async function transcribeFile(file: File, language: string | null, stop: Int32Ar
       const cut = last ? samples.length : quietCut(samples, SECTION_S * SAMPLE_RATE)
       const length = cut / SAMPLE_RATE
 
-      const result = await engine.transcribe(samples.subarray(0, cut), language, (text, progress) => {
-        if (isStopped(stop)) throw new Stopped()
-        post({ type: 'partial', text, progress: Math.min((start + progress * length) / duration, 1) })
-      })
+      const result = await engine.transcribe(
+        samples.subarray(0, cut),
+        language,
+        (text, progress) => {
+          if (isStopped(stop)) throw new Stopped()
+          post({ type: 'partial', text, progress: Math.min((start + progress * length) / duration, 1) })
+        },
+        boost,
+      )
       const shifted = result.segments.map((s) => ({
         start: s.start + start,
         end: (s.end ?? length) + start,
@@ -138,8 +162,9 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   try {
     if (msg.type === 'check-cache') await checkCache(msg.modelIds)
     else if (msg.type === 'load') await load(msg.modelId)
-    else if (msg.type === 'transcribe') await transcribe(msg.audio, msg.language, msg.stop)
-    else if (msg.type === 'transcribe-file') await transcribeFile(msg.file, msg.language, msg.stop)
+    else if (msg.type === 'delete-cache') await deleteCache(msg.modelId)
+    else if (msg.type === 'transcribe') await transcribe(msg.audio, msg.language, msg.boost, msg.stop)
+    else if (msg.type === 'transcribe-file') await transcribeFile(msg.file, msg.language, msg.boost, msg.stop)
   } catch (err) {
     console.error(err)
     post({ type: 'error', message: err instanceof Error ? err.message : String(err) })

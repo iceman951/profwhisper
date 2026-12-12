@@ -18,6 +18,11 @@ export async function isPaxaCached(): Promise<boolean> {
   return Boolean(await cache?.match(WEIGHTS))
 }
 
+export async function deletePaxaCache(): Promise<void> {
+  if (typeof caches === 'undefined') return
+  await caches.delete(CACHE)
+}
+
 /** Thai words join without spaces; Latin words (English, numbers) keep one between them. */
 function joinWords(words: string[]): string {
   let out = ''
@@ -47,8 +52,12 @@ export async function loadPaxa(backend: Backend, onDownload: DownloadProgress): 
   const { config, file } = await fetchModel(MODEL_URL, onDownload)
   const engine = await PaxaEngine.create(config, file, backend === 'webgpu' ? undefined : 'cpu')
   return {
-    async transcribe(audio, _language, onProgress) {
-      const result = await engine.transcribe(audio, { onProgress: (done, total) => onProgress('', done / total) })
+    async transcribe(audio, _language, onProgress, boost) {
+      const opts: NonNullable<Parameters<typeof engine.transcribe>[1]> & { boost?: string[] } = {
+        onProgress: (done, total) => onProgress('', done / total),
+      }
+      if (boost?.length) opts.boost = boost
+      const result = await engine.transcribe(audio, opts)
       return { text: result.text, segments: toSegments(result.words) }
     },
     dispose: async () => engine.dispose(),

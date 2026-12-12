@@ -14,10 +14,11 @@ export interface Segment {
 export type WorkerRequest =
   | { type: 'check-cache'; modelIds: string[] }
   | { type: 'load'; modelId: string }
-  /** Short recordings: the page already decoded the whole file. */
-  | { type: 'transcribe'; audio: Float32Array; language: string | null; stop: Int32Array | null }
+  | { type: 'delete-cache'; modelId: string }
+  /** Short recordings: the page already decoded the whole file. `boost` = words to favour. */
+  | { type: 'transcribe'; audio: Float32Array; language: string | null; boost?: string[]; stop: Int32Array | null }
   /** Long recordings: the worker decodes and transcribes a few minutes at a time. */
-  | { type: 'transcribe-file'; file: File; language: string | null; stop: Int32Array | null }
+  | { type: 'transcribe-file'; file: File; language: string | null; boost?: string[]; stop: Int32Array | null }
 
 /** Messages the worker sends back. */
 export type WorkerResponse =
@@ -25,6 +26,7 @@ export type WorkerResponse =
   | { type: 'cached'; modelIds: string[] }
   | { type: 'download'; loaded: number; total: number }
   | { type: 'ready'; modelId: string }
+  | { type: 'deleted'; modelId: string }
   /** Long recordings: the file is open and this long (seconds); sections follow. */
   | { type: 'duration'; seconds: number }
   /** `text` previews the section being worked on; `progress` (0..1) covers the whole file. */

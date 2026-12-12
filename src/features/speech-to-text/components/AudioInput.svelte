@@ -3,17 +3,36 @@
   import Icon from '$shared/ui/Icon.svelte'
   import { probeDuration } from '../audio'
   import { LANGUAGES } from '../languages'
-  import { findModel } from '../models'
+  import { findModel, supportsBoost } from '../models'
   import { isLongFile, type SpeechToText } from '../stt.svelte'
+  import ModelPicker from './ModelPicker.svelte'
 
   let { stt }: { stt: SpeechToText } = $props()
 
   let file = $state<File | null>(null)
   let language = $state<string | null>('th')
+  let boostRaw = $state('')
   let dragging = $state(false)
   let input: HTMLInputElement
 
   const processing = $derived(stt.phase === 'decoding' || stt.phase === 'transcribing')
+  const boostTerms = $derived(parseTerms(boostRaw))
+  const selectedModel = $derived(findModel(stt.modelId))
+  const isWhisper = $derived(selectedModel?.engine === 'whisper')
+  const canBoost = $derived(selectedModel ? supportsBoost(selectedModel) : true)
+
+  function parseTerms(raw: string): string[] {
+    const seen = new Set<string>()
+    const out: string[] = []
+    for (const part of raw.split(/[,،、\n]+/)) {
+      const term = part.trim()
+      if (term && !seen.has(term)) {
+        seen.add(term)
+        out.push(term)
+      }
+    }
+    return out
+  }
 
   /** Length of the picked file in seconds (NaN until known / when the browser can't tell). */
   let duration = $state(NaN)
@@ -35,12 +54,12 @@
   function onDrop(e: DragEvent) {
     e.preventDefault()
     dragging = false
-    pick(e.dataTransfer?.files)
+    if (!stt.busy) pick(e.dataTransfer?.files)
   }
 
   function onDragOver(e: DragEvent) {
     e.preventDefault()
-    dragging = true
+    if (!stt.busy) dragging = true
   }
 </script>
 
@@ -75,6 +94,7 @@
     type="button"
     class="drop"
     class:dragging
+    disabled={stt.busy}
     onclick={() => input.click()}
     ondragover={onDragOver}
     ondragleave={() => (dragging = false)}
@@ -111,24 +131,58 @@
 
 <input bind:this={input} type="file" accept="audio/*,video/*" hidden onchange={(e) => pick(e.currentTarget.files)} />
 
-<div class="action-bar">
-  <label class="lang-field">
-    <span>ภาษาในไฟล์</span>
-    <select bind:value={language}>
-      {#each LANGUAGES as lang (lang.code)}
-        <option value={lang.code}>{lang.label}</option>
-      {/each}
-    </select>
+<div class="boost-wrap">
+  <label class="boost-field">
+    <span class="boost-head">
+      <span>ชื่อและคำเฉพาะที่ต้องการให้จำได้แม่นขึ้น</span>
+      {#if canBoost && boostTerms.length > 0}
+        <span class="boost-count">{boostTerms.length} คำ</span>
+      {/if}
+    </span>
+    <input
+      type="text"
+      bind:value={boostRaw}
+      placeholder="ไม่บังคับ คั่นแต่ละคำด้วยจุลภาค"
+      disabled={stt.busy}
+      autocomplete="off"
+      spellcheck="false"
+    />
   </label>
+  {#if !canBoost}
+    <small class="boost-note">โมเดลนี้ยังไม่รองรับคำเฉพาะ · รองรับใน Paxa, Whisper และ RNN-T</small>
+  {/if}
+</div>
+
+<ModelPicker {stt} />
+
+<div class="action-bar">
+  {#if isWhisper}
+    <label class="lang-field">
+      <span>ภาษาในไฟล์</span>
+      <select bind:value={language} disabled={stt.busy}>
+        {#each LANGUAGES as lang (lang.code)}
+          <option value={lang.code}>{lang.label}</option>
+        {/each}
+      </select>
+    </label>
+  {:else}
+    <p class="privacy inline">
+      <Icon name="lock" size={13} />
+      <span>ประมวลผลในเครื่องคุณ 100%</span>
+    </p>
+  {/if}
 
   <button
     type="button"
     data-variant="primary"
     data-size="lg"
-    disabled={!file || !stt.modelReady || stt.busy}
-    onclick={() => file && stt.transcribe(file, language)}
+    disabled={!file || stt.busy}
+    onclick={() => file && stt.transcribe(file, language, canBoost ? boostTerms : [])}
   >
-    {#if processing}
+    {#if stt.phase === 'downloading'}
+      <span class="spinner" aria-hidden="true"></span>
+      <span>กำลังดาวน์โหลดโมเดล…</span>
+    {:else if processing}
       <span class="spinner" aria-hidden="true"></span>
       <span>กำลังแปลง…</span>
     {:else}
@@ -138,10 +192,12 @@
   </button>
 </div>
 
-<p class="privacy">
-  <Icon name="lock" size={13} />
-  <span>ไฟล์เสียงไม่ถูกส่งไปที่ไหน ทุกอย่างประมวลผลในเครื่องคุณ</span>
-</p>
+{#if isWhisper}
+  <p class="privacy">
+    <Icon name="lock" size={13} />
+    <span>ไฟล์เสียงไม่ถูกส่งไปที่ไหน ทุกอย่างประมวลผลในเครื่องคุณ</span>
+  </p>
+{/if}
 
 <style>
   .drop {
@@ -253,6 +309,37 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .boost-wrap {
+    display: grid;
+    gap: 6px;
+  }
+
+  .boost-field {
+    display: grid;
+    gap: 6px;
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+  }
+
+  .boost-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .boost-count {
+    font-size: 0.78rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .boost-note {
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
   .action-bar {
     display: flex;
     align-items: end;
@@ -319,6 +406,10 @@
     gap: 6px;
     font-size: 0.82rem;
     color: var(--muted);
+  }
+
+  .privacy.inline {
+    align-self: center;
   }
 
   @media (max-width: 600px) {

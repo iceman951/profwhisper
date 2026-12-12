@@ -1,8 +1,6 @@
 <script lang="ts">
-  import Card from '$shared/ui/Card.svelte'
   import Icon from '$shared/ui/Icon.svelte'
   import AudioInput from './components/AudioInput.svelte'
-  import ModelPicker from './components/ModelPicker.svelte'
   import TranscriptView from './components/TranscriptView.svelte'
   import { SpeechToText } from './stt.svelte'
 
@@ -27,29 +25,26 @@
     </div>
   {/if}
 
-  <Card step={1} title="เลือกโมเดล" status={stt.modelReady ? 'done' : 'active'}>
-    <ModelPicker {stt} />
-  </Card>
-
-  <Card
-    step={2}
-    title="อัปโหลดไฟล์เสียง"
-    disabled={!stt.modelReady}
-    status={!stt.modelReady ? 'locked' : stt.phase === 'done' ? 'done' : 'active'}
-    hint={!stt.modelReady ? 'เลือกโมเดลก่อน' : undefined}
-  >
+  <section class="card" aria-label="ตั้งค่าและอัปโหลดไฟล์เสียง">
     <AudioInput {stt} />
-  </Card>
+  </section>
 
-  <Card
-    step={3}
-    title="ผลลัพธ์"
-    disabled={!hasOutput}
-    status={stt.phase === 'done' ? 'done' : hasOutput ? 'active' : 'locked'}
-    hint={!hasOutput ? 'รอเริ่มแปลงเสียง' : undefined}
-  >
-    <TranscriptView {stt} />
-  </Card>
+  {#if hasOutput}
+    <section class="card" aria-label="ผลลัพธ์">
+      <div class="result-head">
+        <h2>ผลลัพธ์</h2>
+        {#if stt.phase === 'done'}
+          <span class="pill">
+            <span class="dot" aria-hidden="true"></span>
+            <span>เสร็จแล้ว</span>
+          </span>
+        {:else}
+          <span class="pill" data-variant="neutral">กำลังแปลง…</span>
+        {/if}
+      </div>
+      <TranscriptView {stt} />
+    </section>
+  {/if}
 </div>
 
 <style>
@@ -60,7 +55,7 @@
 
   .hero {
     text-align: center;
-    padding: 16px 0 18px;
+    padding: 12px 0 10px;
     display: grid;
     gap: 8px;
     justify-items: center;
@@ -99,5 +94,37 @@
     color: var(--danger);
     font-size: 0.9rem;
     font-weight: 500;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+    padding: 24px 26px;
+    display: grid;
+    gap: 16px;
+  }
+
+  .result-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .result-head h2 {
+    margin: 0;
+    font-size: var(--font-size-base);
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  @media (max-width: 600px) {
+    .card {
+      padding: 20px 18px;
+      gap: 14px;
+    }
   }
 </style>

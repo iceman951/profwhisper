@@ -15,6 +15,8 @@
     | 'clock'
     | 'refresh'
     | 'stop'
+    | 'chevron-down'
+    | 'trash'
 
   let {
     name,
@@ -80,6 +82,11 @@
   {:else if name === 'refresh'}
     <path d="M20 11a8 8 0 0 0-14.5-3.2M4 4v4.5h4.5" />
     <path d="M4 13a8 8 0 0 0 14.5 3.2M20 20v-4.5h-4.5" />
+  {:else if name === 'chevron-down'}
+    <path d="m6 9 6 6 6-6" />
+  {:else if name === 'trash'}
+    <path d="M3 6h18m-2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+    <path d="M10 11v6m4-6v6" />
   {/if}
 </svg>
 

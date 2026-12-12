@@ -28,6 +28,14 @@ export async function isOnnxCached(model: OnnxModel): Promise<boolean> {
   return hits.every(Boolean)
 }
 
+export async function deleteOnnxCache(model: OnnxModel): Promise<void> {
+  if (typeof caches === 'undefined') return
+  const cache = await caches.open(CACHE)
+  await Promise.all(onnxFiles(model).map((p) => cache.delete(hubUrl(model, p))))
+  const reqs = await cache.keys()
+  await Promise.all(reqs.filter((r) => r.url.includes(`/${model.id}/`)).map((r) => cache.delete(r)))
+}
+
 /** Fetch files (from Cache Storage when possible), reporting combined byte progress. */
 async function fetchAll(urls: string[], onDownload: DownloadProgress): Promise<Uint8Array[]> {
   const cache = typeof caches !== 'undefined' ? await caches.open(CACHE) : null
@@ -63,12 +71,20 @@ async function fetchAll(urls: string[], onDownload: DownloadProgress): Promise<U
   )
 }
 
-type Transcribe = (audio: Float32Array, onWindow: (done: number, total: number, segs: CtcSegment[]) => void) => Promise<CtcSegment[]>
+type Transcribe = (
+  audio: Float32Array,
+  onWindow: (done: number, total: number, segs: CtcSegment[]) => void,
+  boost?: string[],
+) => Promise<CtcSegment[]>
 
 function engine(run: Transcribe, sessions: ort.InferenceSession[]): Engine {
   return {
-    async transcribe(audio, _language, onProgress) {
-      const segs = await run(audio, (done, total, sofar) => onProgress(sofar.map((s) => s.text).join(' '), done / total))
+    async transcribe(audio, _language, onProgress, boost) {
+      const segs = await run(
+        audio,
+        (done, total, sofar) => onProgress(sofar.map((s) => s.text).join(' '), done / total),
+        boost,
+      )
       return { text: segs.map((s) => s.text).join(' '), segments: segs }
     },
     dispose: async () => {
@@ -99,7 +115,7 @@ export async function loadRnnt(model: RnntModel, backend: Backend, onDownload: D
   const decoder = await ort.InferenceSession.create(dec, { executionProviders: ['wasm'] })
   const joiner = await ort.InferenceSession.create(join, { executionProviders: ['wasm'] })
   const sessions = { encoder: asSession(encoder), decoder: asSession(decoder), joiner: asSession(joiner) }
-  return engine((audio, cb) => transcribeRnnt(ort, sessions, vocab, audio, cb), [encoder, decoder, joiner])
+  return engine((audio, cb, boost) => transcribeRnnt(ort, sessions, vocab, audio, cb, boost), [encoder, decoder, joiner])
 }
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)

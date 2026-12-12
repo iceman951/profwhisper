@@ -139,7 +139,8 @@ body {
 }
 
 button,
-select {
+select,
+input {
   font: inherit;
   color: inherit;
 }
@@ -246,6 +247,40 @@ select:focus-visible {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* ---------- Text input ---------- */
+input[type='text'] {
+  width: 100%;
+  height: var(--size-element-lg);
+  padding: 0 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  font-size: var(--font-size-md);
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard);
+}
+
+input[type='text']::placeholder {
+  color: var(--muted);
+}
+
+input[type='text']:hover:not(:disabled) {
+  border-color: var(--muted);
+}
+
+input[type='text']:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+input[type='text']:disabled {
+  color: var(--text-disabled);
+  background: var(--surface-2);
+  cursor: not-allowed;
 }
 
 /* ---------- Pill / badge ---------- */
