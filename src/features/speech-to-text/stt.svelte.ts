@@ -4,7 +4,7 @@
  */
 import type { Backend } from '$shared/device'
 import { decodeAudioFile, SAMPLE_RATE } from './audio'
-import { STT_MODELS } from './models'
+import { DEFAULT_MODEL_ID, STT_MODELS } from './models'
 import type { Segment, WorkerRequest, WorkerResponse } from './protocol'
 
 export type Phase = 'idle' | 'downloading' | 'ready' | 'decoding' | 'transcribing' | 'done' | 'error'
@@ -80,6 +80,8 @@ export class SpeechToText {
         break
       case 'cached':
         this.cachedModelIds = msg.modelIds
+        // Pick the default model for the user, but only when it costs no download.
+        if (this.modelId === null && msg.modelIds.includes(DEFAULT_MODEL_ID)) this.selectModel(DEFAULT_MODEL_ID)
         break
       case 'download':
         this.download = { loaded: msg.loaded, total: msg.total }

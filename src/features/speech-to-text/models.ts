@@ -74,6 +74,21 @@ const Q4: Record<string, DataType> = { encoder_model: 'q4', decoder_model_merged
 
 export const STT_MODELS: SttModel[] = [
   {
+    engine: 'ctc',
+    id: `${HF_OWNER}/visai-openspeech-ctc-web`,
+    name: 'VISAI OpenSpeech',
+    description: 'โมเดลไทยโดยเฉพาะ (337M) เร็วมากเพราะถอดแบบ CTC ไม่ต้องเดาทีละคำ',
+    sizeMB: { wasm: 170, webgpu: 170 },
+    onnx: 'onnx/encoder_ctc_q4.onnx',
+    vocab: 'vocab.json',
+    recommended: true,
+    credit: {
+      name: 'VISAI AI',
+      url: 'https://huggingface.co/VISAI-AI/visai-openspeech-offline-flash-preview',
+      license: 'CC BY-SA 4.0',
+    },
+  },
+  {
     engine: 'whisper',
     id: 'onnx-community/whisper-tiny',
     name: 'Whisper Tiny',
@@ -90,20 +105,6 @@ export const STT_MODELS: SttModel[] = [
     sizeMB: { wasm: 80, webgpu: 209 },
     dtype: WHISPER_SMALL_DTYPES,
     credit: { name: 'OpenAI Whisper', url: 'https://huggingface.co/openai/whisper-base', license: 'Apache-2.0' },
-  },
-  {
-    engine: 'ctc',
-    id: `${HF_OWNER}/visai-openspeech-ctc-web`,
-    name: 'VISAI OpenSpeech',
-    description: 'โมเดลไทยโดยเฉพาะ (337M) เร็วมากเพราะถอดแบบ CTC ไม่ต้องเดาทีละคำ',
-    sizeMB: { wasm: 170, webgpu: 170 },
-    onnx: 'onnx/encoder_ctc_q4.onnx',
-    vocab: 'vocab.json',
-    credit: {
-      name: 'VISAI AI',
-      url: 'https://huggingface.co/VISAI-AI/visai-openspeech-offline-flash-preview',
-      license: 'CC BY-SA 4.0',
-    },
   },
   {
     engine: 'rnnt',
@@ -128,7 +129,6 @@ export const STT_MODELS: SttModel[] = [
     description: 'Whisper large-v3-turbo ที่ฝึกภาษาไทยเพิ่ม (809M) แม่นที่สุด แต่ไฟล์ใหญ่ ควรใช้กับ WebGPU',
     sizeMB: { wasm: 800, webgpu: 800 },
     dtype: { wasm: Q4, webgpu: Q4 },
-    recommended: true,
     credit: {
       name: 'iApp Technology (OpenThai)',
       url: 'https://huggingface.co/iapp/OpenThai2.1-ASR-Offline-20261212',
@@ -136,6 +136,9 @@ export const STT_MODELS: SttModel[] = [
     },
   },
 ]
+
+/** Shown first with the "แนะนำ" badge, and loaded on start once it has been downloaded. */
+export const DEFAULT_MODEL_ID = STT_MODELS[0].id
 
 export const findModel = (id: string): SttModel | undefined => STT_MODELS.find((m) => m.id === id)
 
