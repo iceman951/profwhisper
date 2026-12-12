@@ -2,8 +2,10 @@
   import { flushSync } from 'svelte'
   import { potato, setPotato } from '$shared/potato.svelte'
 
-  let track: HTMLElement
+  let button: HTMLButtonElement
   let switching = false
+  /** Set on the first press, so the potato pops when it changes but not when the page loads. */
+  let pressed = $state(false)
 
   /** Matches index.html's font link: what the normal look needs before it's shown. */
   const WEB_FONT = ['400', '500', '600', '700'].map((w) => `${w} 1em "IBM Plex Sans Thai"`)
@@ -20,8 +22,13 @@
   async function toggle() {
     if (switching) return
     const on = !potato.on
-    if (!('startViewTransition' in document) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    // Both change in one update, so only the new potato pops (the old one is replaced, not animated).
+    const flip = () => {
+      pressed = true
       setPotato(on)
+    }
+    if (!('startViewTransition' in document) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      flip()
       return
     }
     switching = true
@@ -36,9 +43,9 @@
       }
 
       // The circle is centred on the potato that was pressed (the switch sits in about the same place in both looks).
-      const [x, y] = centerOf(track)
+      const [x, y] = centerOf(button)
       root.classList.toggle('potato-leaving', !on)
-      const transition = document.startViewTransition(() => flushSync(() => setPotato(on)))
+      const transition = document.startViewTransition(() => flushSync(flip))
       await transition.ready
       const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
       const circles = [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`]
@@ -60,7 +67,9 @@
   }
 </script>
 
+<!-- One potato: a faint outline when off, a golden potato when on. It pops when pressed, and the new look grows out of it. -->
 <button
+  bind:this={button}
   type="button"
   class="potato-switch"
   class:on={potato.on}
@@ -68,100 +77,91 @@
   aria-checked={potato.on}
   aria-label="โหมดเครื่องสเปกต่ำ (potato)"
   title={potato.on
-    ? 'โหมด potato เปิดอยู่: แสดงเฉพาะโมเดลเล็กที่ถอดบน CPU ได้ดี'
-    : 'โหมด potato สำหรับเครื่องช้าหรือแรมน้อย: แสดงเฉพาะโมเดลเล็กที่ถอดบน CPU ได้ดี'}
+    ? 'โหมด potato เปิดอยู่: แสดงเฉพาะโมเดลเล็กที่ถอดบน CPU ได้ดี (กดเพื่อปิด)'
+    : 'โหมด potato สำหรับเครื่องช้าหรือแรมน้อย: แสดงเฉพาะโมเดลเล็กที่ถอดบน CPU ได้ดี (กดเพื่อเปิด)'}
   onclick={toggle}
 >
-  <span class="track" aria-hidden="true" bind:this={track}>
-    <span class="knob">
-      <svg viewBox="0 0 24 24" width="24" height="24">
+  <span class="spud-wrap" aria-hidden="true">
+    {#key potato.on}
+      <svg class="spud-icon" class:pop={pressed} viewBox="0 0 24 24" width="26" height="26">
         <path
           class="spud"
           d="M2.6 12.9c-.6-3.6 2.2-6.7 5.9-7.5 2.5-.5 4.1.3 6.3.1 3.3-.3 6.3 1.7 6.5 5 .2 2.8-1.1 4.6-2.9 6-2.3 1.8-5.6 2.8-8.9 2.2-3.6-.5-6.4-2.5-6.9-5.8Z"
         />
-        <circle cx="7.6" cy="10.4" r="0.95" />
-        <circle cx="13.2" cy="8.6" r="0.85" />
-        <circle cx="17.2" cy="12.6" r="0.85" />
-        <circle cx="10.8" cy="15.2" r="0.95" />
+        <ellipse class="shine" cx="8.6" cy="8.9" rx="2.4" ry="1" transform="rotate(-18 8.6 8.9)" />
+        <circle class="eye" cx="7.6" cy="11.4" r="0.95" />
+        <circle class="eye" cx="13.2" cy="9.4" r="0.85" />
+        <circle class="eye" cx="17.2" cy="12.8" r="0.85" />
+        <circle class="eye" cx="10.8" cy="15.6" r="0.95" />
       </svg>
-    </span>
+    {/key}
   </span>
-  <span class="label">potato</span>
 </button>
 
 <style>
   .potato-switch {
+    width: var(--size-element-sm);
     height: var(--size-element-sm);
-    padding: 0 12px 0 3px;
-    gap: 8px;
-    font-size: var(--font-size-sm);
+    padding: 0;
     color: var(--muted);
     box-shadow: var(--shadow-xs);
   }
 
-  .potato-switch.on {
-    color: var(--text);
-  }
-
-  .track {
-    position: relative;
-    width: 52px;
-    height: 28px;
-    border-radius: var(--radius-pill);
-    background: var(--surface-3);
-    transition: background-color var(--duration-fast) var(--ease-standard);
-    flex-shrink: 0;
-  }
-
-  .on .track {
-    background: var(--accent);
-  }
-
-  .knob {
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 24px;
-    height: 24px;
+  .spud-wrap {
     display: grid;
     place-items: center;
-    color: var(--text);
-    /* The potato rolls across as it switches. */
-    transition: transform 420ms cubic-bezier(0.34, 1.4, 0.64, 1);
   }
 
-  .on .knob {
-    transform: translateX(24px) rotate(360deg);
+  .potato-switch:hover .spud-wrap {
+    animation: wobble 520ms ease-in-out;
   }
 
+  /* Off: a faint outline. */
   .spud {
-    fill: var(--surface);
+    fill: none;
     stroke: currentColor;
     stroke-width: 1.5;
     stroke-linejoin: round;
   }
 
-  .knob circle {
+  .eye {
     fill: currentColor;
   }
 
-  .potato-switch:hover .knob svg {
-    animation: wobble 520ms ease-in-out;
+  .shine {
+    display: none;
+    fill: #ffffff;
+    opacity: 0.55;
   }
 
-  .label {
-    font-weight: 600;
-    letter-spacing: -0.01em;
+  /* On: a golden potato. */
+  .on .spud {
+    fill: #ebbd6c;
+    stroke: #7a4a1d;
   }
 
-  /* Potato mode: sits in the taskbar tray (white label, no button face); a white track that turns green when on.
-     The roll stays: it's the switch's whole point, and it's one small transform. */
+  .on .eye {
+    fill: #7a4a1d;
+  }
+
+  .on .shine {
+    display: inline;
+  }
+
+  .pop {
+    transform-origin: 50% 55%;
+    animation: pop 460ms ease-out;
+  }
+
+  /* Potato mode: sits in the taskbar tray (no button face). The pop stays: it's the switch's whole point, and it's one
+     small transform. */
   :global(html.potato) .potato-switch,
   :global(html.potato) .potato-switch:hover:not(:disabled),
   :global(html.potato) .potato-switch:active:not(:disabled) {
+    width: 32px;
     height: 32px;
     align-self: center;
-    padding: 0 12px 0 3px;
+    padding: 0;
     border: 1px solid transparent;
     border-radius: 3px;
     background: transparent;
@@ -178,28 +178,20 @@
     outline-color: #ffffff;
   }
 
-  :global(html.potato) .track {
-    border: 1px solid #0b3a8c;
-    background: #ffffff;
+  :global(html.potato) .spud-icon.pop {
+    animation: pop 460ms ease-out !important;
   }
 
-  :global(html.potato) .on .track {
-    background: linear-gradient(180deg, #9be898 0%, #3cc439 40%, #22a91f 75%, #4fc84c 100%);
-  }
-
-  :global(html.potato) .knob {
-    top: 1px;
-    left: 1px;
-    color: #000000;
-    transition: transform 420ms cubic-bezier(0.34, 1.4, 0.64, 1) !important;
-  }
-
-  :global(html.potato) .on .knob {
-    transform: translateX(24px) rotate(360deg);
-  }
-
-  :global(html.potato) .spud {
-    fill: #f1dcae;
+  @keyframes pop {
+    0% {
+      transform: scale(0.55) rotate(-20deg);
+    }
+    55% {
+      transform: scale(1.18) rotate(8deg);
+    }
+    100% {
+      transform: scale(1) rotate(0deg);
+    }
   }
 
   @keyframes wobble {
@@ -215,27 +207,11 @@
     }
   }
 
-  @media (max-width: 480px) {
-    .label {
-      display: none;
-    }
-
-    .potato-switch {
-      padding: 0 3px;
-    }
-  }
-
   @media (prefers-reduced-motion: reduce) {
-    .knob {
-      transition: none;
-    }
-
-    .on .knob {
-      transform: translateX(24px);
-    }
-
-    .potato-switch:hover .knob svg {
-      animation: none;
+    .pop,
+    .potato-switch:hover .spud-wrap,
+    :global(html.potato) .spud-icon.pop {
+      animation: none !important;
     }
   }
 </style>
