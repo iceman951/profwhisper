@@ -215,7 +215,8 @@ export class SpeechToText {
       try {
         const audio = await decodeAudioFile(file)
         this.duration = audio.length / SAMPLE_RATE
-        if (!this.levels.length) this.levels = levelsPerSecond(audio)
+        // The loudness per second only feeds the waveform, which potato mode doesn't draw.
+        if (!potato.on && !this.levels.length) this.levels = levelsPerSecond(audio)
         this.#started()
         // Transfer (not copy) the samples to the worker.
         this.#send({ type: 'transcribe', audio, startAt, language, ...boostField, stop: this.#stop }, [audio.buffer])
@@ -304,6 +305,7 @@ export class SpeechToText {
         this.#started()
         break
       case 'levels': {
+        if (potato.on) break
         const levels = this.levels.slice()
         const from = Math.round(msg.start)
         msg.values.forEach((v, i) => (levels[from + i] = v))

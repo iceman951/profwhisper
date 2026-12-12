@@ -4,8 +4,10 @@
    * the model is listening to. Bars behind the head are done (dark), bars ahead are waiting (light),
    * bars around the head move to show work is happening, and parts of a long file not read yet shimmer.
    * Plain canvas 2D, monochrome from the theme's CSS variables; calm when the user prefers reduced motion.
+   * Potato mode draws a plain bar of blocks instead (no canvas, nothing runs between updates).
    */
   import { formatDuration } from '$shared/format'
+  import { potato } from '$shared/potato.svelte'
   import type { SpeechToText } from '../stt.svelte'
 
   let { stt }: { stt: SpeechToText } = $props()
@@ -153,13 +155,17 @@
   aria-valuemax={100}
   aria-valuenow={stt.phase === 'transcribing' ? Math.round(stt.progress * 100) : undefined}
 >
-  <div bind:clientWidth={width}>
-    <canvas bind:this={canvas} style:height="{HEIGHT}px"></canvas>
-  </div>
+  {#if potato.on}
+    <div class="blocks"><div class="blocks-fill" style:width="{Math.round(target * 100)}%"></div></div>
+  {:else}
+    <div bind:clientWidth={width}>
+      <canvas bind:this={canvas} style:height="{HEIGHT}px"></canvas>
+    </div>
+  {/if}
   <div class="times">
     <span>
       {stt.phase === 'transcribing' && stt.duration > 0
-        ? `กำลังฟังช่วง ${formatDuration(shown * stt.duration)}`
+        ? `กำลังฟังช่วง ${formatDuration((potato.on ? target : shown) * stt.duration)}`
         : 'กำลังเตรียมเสียง…'}
     </span>
     {#if stt.duration > 0}<span>{formatDuration(stt.duration)}</span>{/if}
@@ -187,5 +193,24 @@
     font-size: 0.76rem;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
+  }
+
+  :global(html.potato) .wave {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .blocks {
+    height: 22px;
+    padding: 2px;
+    background: #ffffff;
+    border: 2px solid;
+    border-color: var(--bevel-in);
+  }
+
+  .blocks-fill {
+    height: 100%;
+    background: repeating-linear-gradient(90deg, #000080 0 10px, transparent 10px 12px);
   }
 </style>

@@ -96,6 +96,27 @@
     letter-spacing: -0.01em;
   }
 
+  /* Potato mode: a sunken track. The roll stays: it's the switch's whole point, and it's one small transform. */
+  :global(html.potato) .track {
+    background: #ffffff;
+    border: 2px solid;
+    border-color: var(--bevel-in);
+  }
+
+  :global(html.potato) .on .track {
+    background: var(--accent);
+  }
+
+  :global(html.potato) .knob {
+    top: 0;
+    left: 0;
+    transition: transform 420ms cubic-bezier(0.34, 1.4, 0.64, 1) !important;
+  }
+
+  :global(html.potato) .on .knob {
+    transform: translateX(24px) rotate(360deg);
+  }
+
   @keyframes wobble {
     0%,
     100% {

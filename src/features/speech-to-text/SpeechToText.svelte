@@ -171,4 +171,63 @@
       gap: 14px;
     }
   }
+
+  /* Potato mode: no illustration; cards become grey windows with a navy title bar (their aria-label). */
+  :global(html.potato) .hero {
+    grid-template-columns: 1fr;
+    padding: 0;
+  }
+
+  :global(html.potato) .hero-art {
+    display: none;
+  }
+
+  :global(html.potato) .hero-copy {
+    gap: 4px;
+    text-wrap: wrap;
+  }
+
+  :global(html.potato) .hero h1 {
+    font-size: var(--font-size-2xl);
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+
+  :global(html.potato) .hero h1,
+  :global(html.potato) .subtitle,
+  :global(html.potato) .trust-line {
+    color: #ffffff;
+  }
+
+  :global(html.potato) .card {
+    gap: 12px;
+    padding: 0 12px 12px;
+    background: #c0c0c0;
+    border: 2px solid;
+    border-color: var(--bevel-out);
+  }
+
+  :global(html.potato) .card::before {
+    content: attr(aria-label);
+    margin: 0 -12px;
+    padding: 3px 8px;
+    background: #000080;
+    color: #ffffff;
+    font-weight: 700;
+  }
+
+  :global(html.potato) .result-head {
+    justify-content: flex-end;
+  }
+
+  :global(html.potato) .result-head h2 {
+    display: none;
+  }
+
+  :global(html.potato) .error {
+    background: #ffffff;
+    border: 2px solid;
+    border-color: var(--bevel-out);
+    color: #000000;
+  }
 </style>

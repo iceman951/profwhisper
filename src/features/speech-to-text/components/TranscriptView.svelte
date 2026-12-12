@@ -1,6 +1,7 @@
 <script lang="ts">
   import { baseName, downloadText } from '$shared/download'
   import { formatDuration } from '$shared/format'
+  import { potato } from '$shared/potato.svelte'
   import Icon from '$shared/ui/Icon.svelte'
   import { timestamp, toSrt, toTxt, toVtt } from '../subtitles'
   import type { SpeechToText } from '../stt.svelte'
@@ -15,9 +16,11 @@
   const covered = $derived(stt.stopped ? stt.doneSeconds : stt.duration)
   const speed = $derived(stt.elapsedMs > 0 ? covered / (stt.elapsedMs / 1000) : 0)
 
-  // Live view: the end of what's finished, then the section being worked on. Only the tail, so a 6-hour transcript stays cheap to redraw.
+  // Live view: the end of what's finished, then the section being worked on. Only the tail, so a 6-hour transcript stays cheap to redraw
+  // (a shorter tail in potato mode).
   const live = $derived.by(() => {
-    const done = stt.text.length > 3000 ? `…${stt.text.slice(-3000)}` : stt.text
+    const tail = potato.on ? 800 : 3000
+    const done = stt.text.length > tail ? `…${stt.text.slice(-tail)}` : stt.text
     return [done, stt.previewText].filter(Boolean).join('\n')
   })
   let liveBox = $state<HTMLElement>()
@@ -380,5 +383,72 @@
     margin: 0;
     font-size: 0.88rem;
     color: var(--muted);
+  }
+
+  /* Potato mode: white sunken text boxes, a plain checkbox for the switch, off-screen lines not laid out. */
+  :global(html.potato) .preview-box,
+  :global(html.potato) .resume-bar {
+    background: #c0c0c0;
+    border: 2px solid;
+    border-color: var(--bevel-in);
+  }
+
+  :global(html.potato) .preview-text,
+  :global(html.potato) .transcript {
+    background: #ffffff;
+    color: #000000;
+  }
+
+  :global(html.potato) .preview-text {
+    padding: 4px 6px;
+    border: 2px solid;
+    border-color: var(--bevel-in);
+  }
+
+  :global(html.potato) .transcript {
+    border: 2px solid;
+    border-color: var(--bevel-in);
+    line-height: 1.5;
+  }
+
+  :global(html.potato) .transcript p {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 1.5em;
+  }
+
+  :global(html.potato) .time {
+    background: transparent;
+    border-color: #808080;
+  }
+
+  :global(html.potato) .slider,
+  :global(html.potato) .switch input:checked + .slider {
+    width: 16px;
+    height: 16px;
+    background: #ffffff;
+    border: 2px solid;
+    border-color: var(--bevel-in);
+  }
+
+  :global(html.potato) .slider::after {
+    content: none;
+  }
+
+  :global(html.potato) .switch input:checked + .slider::after {
+    content: '';
+    top: 0;
+    left: 3px;
+    width: 5px;
+    height: 9px;
+    border: solid #000000;
+    border-width: 0 2px 2px 0;
+    border-radius: 0;
+    background: none;
+    transform: rotate(45deg);
+  }
+
+  :global(html.potato) .switch input:focus-visible + .slider {
+    outline: 1px dotted #000000;
+    outline-offset: 2px;
   }
 </style>

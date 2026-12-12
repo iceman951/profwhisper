@@ -59,8 +59,8 @@
     z-index: 20;
     height: 68px;
     background: color-mix(in srgb, var(--bg) 86%, transparent);
+    /* Only the plain property: the build adds the -webkit- copy (writing both made it drop this one). */
     backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
   }
 
   .topbar-inner {
@@ -132,6 +132,29 @@
 
   footer a:hover {
     color: var(--text);
+  }
+
+  /* Potato mode: a plain grey bar, no see-through blur. */
+  :global(html.potato) .topbar {
+    height: 44px;
+    background: #c0c0c0;
+    border-bottom: 2px solid;
+    border-color: var(--bevel-out);
+  }
+
+  :global(html.potato) .brand-name {
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+
+  :global(html.potato) footer {
+    border-top: 0;
+  }
+
+  :global(html.potato) .footer-inner,
+  :global(html.potato) footer a,
+  :global(html.potato) footer a:hover {
+    color: #ffffff;
   }
 
   @media (max-width: 600px) {

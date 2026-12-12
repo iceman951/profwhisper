@@ -14,8 +14,13 @@ function load(): boolean {
 
 export const potato = $state({ on: load() })
 
+/** The page's look follows the html class (index.html already sets it before the first paint). */
+const mark = (on: boolean) => document.documentElement.classList.toggle('potato', on)
+mark(potato.on)
+
 export function setPotato(on: boolean) {
   potato.on = on
+  mark(on)
   try {
     localStorage.setItem(KEY, on ? '1' : '0')
   } catch {

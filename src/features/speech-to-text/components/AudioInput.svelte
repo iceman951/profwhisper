@@ -493,4 +493,54 @@
       width: 100%;
     }
   }
+
+  /* Potato mode: white sunken boxes, grey buttons, no illustration or spinner. */
+  :global(html.potato) .drop,
+  :global(html.potato) .drop:hover:not(:disabled),
+  :global(html.potato) .file-card {
+    background: #ffffff;
+    border: 2px solid;
+    border-color: var(--bevel-in);
+  }
+
+  :global(html.potato) .drop.dragging,
+  :global(html.potato) .file-card.dragging {
+    outline: 2px dashed #000000;
+    outline-offset: -6px;
+  }
+
+  :global(html.potato) .drop :global(.art),
+  :global(html.potato) .spinner {
+    display: none;
+  }
+
+  :global(html.potato) .drop-title {
+    font-weight: 700;
+  }
+
+  :global(html.potato) .format-chips span {
+    background: #c0c0c0;
+    border-color: #808080;
+    color: #000000;
+    letter-spacing: 0;
+  }
+
+  :global(html.potato) .file-icon {
+    border-color: #808080;
+    background: #c0c0c0;
+  }
+
+  :global(html.potato) .file-foot {
+    background: #c0c0c0;
+    border-top-color: #808080;
+    color: #000000;
+  }
+
+  :global(html.potato) .quick-switch,
+  :global(html.potato) .quick-switch:hover:not(:disabled) {
+    border: 2px solid;
+    border-color: var(--bevel-out);
+    background: #c0c0c0;
+    font-weight: 400;
+  }
 </style>
