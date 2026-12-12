@@ -48,8 +48,8 @@
         {#if stt.phase === 'decoding'}
           {stt.sectioned ? 'กำลังเปิดไฟล์ยาว (ครั้งแรกต้องโหลดตัวอ่านไฟล์ราว 32 MB)…' : 'กำลังอ่านไฟล์เสียง…'}
         {:else}
-          กำลังแปลงเสียง · ความยาว {formatDuration(stt.duration)}{#if stt.etaSeconds !== null}
-            · เหลืออีกราว {formatEta(stt.etaSeconds)}{/if}
+          {`กำลังแปลงเสียง · ความยาว ${formatDuration(stt.duration)}`}
+          {#if stt.etaSeconds !== null}{`· เหลืออีกราว ${formatEta(stt.etaSeconds)}`}{/if}
         {/if}
       </span>
       {#if stt.phase === 'transcribing'}
@@ -86,7 +86,9 @@
       <span class="pill">
         <Icon name="stop" size={13} />
         <span>
-          หยุดก่อนจบ{#if stt.sectioned} · ถอดได้ {formatDuration(stt.doneSeconds)} จาก {formatDuration(stt.duration)}{/if}
+          {stt.sectioned
+            ? `หยุดก่อนจบ · ถอดได้ ${formatDuration(stt.doneSeconds)} จาก ${formatDuration(stt.duration)}`
+            : 'หยุดก่อนจบ'}
         </span>
       </span>
     {/if}

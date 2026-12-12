@@ -54,6 +54,10 @@ jobs:
           npx vite preview --port 4173 --strictPort &
           sleep 3
           node scripts/e2e/long_audio.mjs http://localhost:4173/ /tmp/audio/long.mp3 "${{ inputs.model }}" /tmp/out "${{ inputs.stop_at }}"
+      - name: Print screenshots (base64, for viewing without artifact access)
+        if: always()
+        run: |
+          for f in /tmp/out/*.png; do echo "==SHOT $(basename "$f") $(base64 -w0 "$f")"; done || true
       - name: Keep screenshots + transcript
         if: always()
         uses: actions/upload-artifact@v4
