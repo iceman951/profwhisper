@@ -31,7 +31,8 @@ jobs:
           sudo apt-get install -y -qq ffmpeg >/dev/null
           npm init -y >/dev/null && npm install --no-save @paxalabs/poopeyasr@0.2.0
       - name: CORS headers of the weights server
-        run: curl -sSI -H "Origin: https://profwhisper.pages.dev" https://weights.paxalabs.com/paxa-poopeyasr-50m/config.json | grep -iE "^(HTTP|access-control|cross-origin|content-type)"
+        run: |
+          curl -sSI -H "Origin: https://profwhisper.pages.dev" https://weights.paxalabs.com/paxa-poopeyasr-50m/config.json | grep -iE "^(HTTP|access-control|cross-origin|content-type)"
       - name: Fetch Thai test audio
         run: |
           set -o pipefail
