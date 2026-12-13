@@ -71,7 +71,7 @@ export const onnxFiles = (m: OnnxModel): string[] =>
 /** Big models: 4-bit weights everywhere (runs on WebGPU and WASM, ~4x smaller than fp32). */
 const Q4: Record<string, DataType> = { encoder_model: 'q4', decoder_model_merged: 'q4' }
 
-export const STT_MODELS: SttModel[] = [
+const MODELS: SttModel[] = [
   {
     engine: 'ctc',
     id: `${HF_OWNER}/visai-openspeech-ctc-web`,
@@ -193,8 +193,14 @@ export const STT_MODELS: SttModel[] = [
   },
 ]
 
-/** Shown first with the "แนะนำ" badge, and loaded on start once it has been downloaded. */
-export const DEFAULT_MODEL_ID = STT_MODELS[0].id
+/** In the order they are listed: lowest error (CER) first, so the most accurate model is on top. */
+export const STT_MODELS: SttModel[] = [...MODELS].sort((a, b) => a.cer - b.cer)
+
+/**
+ * The "แนะนำ" model, picked on first visit and loaded on start once it has been downloaded. Not the most accurate one
+ * (that's an 800 MB Whisper, slow on CPU), but the best trade: small, quick on any device and close in accuracy.
+ */
+export const DEFAULT_MODEL_ID = (STT_MODELS.find((m) => m.recommended) ?? STT_MODELS[0]).id
 
 /** Largest download (MB) offered in potato mode. */
 export const POTATO_MAX_MB = 200
