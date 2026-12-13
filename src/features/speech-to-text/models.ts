@@ -173,16 +173,6 @@ const MODELS: SttModel[] = [
   },
   {
     engine: 'whisper',
-    id: `${HF_OWNER}/typhoon-whisper-turbo-ONNX`,
-    name: 'Typhoon Whisper Turbo',
-    description: 'Whisper large-v3-turbo ฝึกภาษาไทยโดย SCB 10X (809M) ใส่เว้นวรรคระหว่างคำ บน CPU ใช้เวลานาน ควรใช้กับ WebGPU',
-    cer: 23.8,
-    sizeMB: { wasm: 800, webgpu: 800 },
-    dtype: { wasm: Q4, webgpu: Q4 },
-    credit: { name: 'Typhoon (SCB 10X)', url: 'https://huggingface.co/typhoon-ai/typhoon-whisper-turbo', license: 'MIT' },
-  },
-  {
-    engine: 'whisper',
     id: `${HF_OWNER}/lomasub-open-ONNX`,
     name: 'Lomasub-open',
     description: 'Whisper small ฝึกภาษาไทย (166M) จาก Loma Sub',
