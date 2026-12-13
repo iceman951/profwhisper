@@ -1,4 +1,4 @@
-# Cloudflare Pages headers
+# Cloudflare headers for the static assets (Workers static assets read this file from dist/, like Pages did)
 # COOP/COEP => crossOriginIsolated => ONNX Runtime WASM can use multiple threads (much faster on CPU).
 # "credentialless" still lets us fetch models from Hugging Face and the runtime from jsDelivr (both send CORS headers).
 /*

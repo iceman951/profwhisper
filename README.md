@@ -20,7 +20,7 @@ npm run build    # ได้ไฟล์ static ใน dist/
 - [Svelte 5](https://svelte.dev) + [Vite](https://vite.dev) + TypeScript (SPA ไม่ใช้ SvelteKit)
 - [transformers.js](https://huggingface.co/docs/transformers.js) v4 ใช้ **WebGPU** ถ้ามี ไม่งั้น fallback เป็น **WASM (CPU)**
 - โมเดลโหลดตรงจาก Hugging Face Hub แล้วเก็บใน Cache Storage ของเบราว์เซอร์ (ไม่ผ่าน hosting ของเรา)
-- Deploy เป็น static site บน Cloudflare Pages
+- Deploy เป็น static site บน Cloudflare Workers (static assets)
 
 ## โครงสร้าง
 
@@ -56,9 +56,9 @@ UI ทำตาม [`design.md`](design.md) (โทนขาว-ดำ, ปุ�
 
 สร้าง `src/features/<ชื่อ>/` ตามแบบ speech-to-text แล้ววางหน้าใน `App.svelte` (พอมีหลายหน้าค่อยใส่ hash router เล็ก ๆ)
 
-## Deploy (Cloudflare Pages)
+## Deploy (Cloudflare Workers)
 
-- Build command: `npm run build`
-- Output directory: `dist`
+- Cloudflare Workers Builds ต่อกับ repo นี้ไว้แล้ว push ขึ้น `main` เมื่อไหร่ก็ build (`bun run build`) แล้ว deploy (`npx wrangler deploy`) ให้เอง
+- ค่าของ Worker อยู่ใน `wrangler.jsonc`: เป็น Worker ที่มีแค่ static assets จาก `dist/` ไม่มีโค้ดฝั่ง server และ path ที่ไม่มีไฟล์จะได้ `index.html`
 - `public/_headers` ตั้ง COOP/COEP ให้เว็บเป็น cross-origin isolated เพื่อให้ WASM ใช้หลาย thread ได้ (เร็วขึ้นมากบน CPU)
-- Cloudflare Pages จำกัดไฟล์ละ 25 MB เลยไม่ bundle ONNX Runtime `.wasm` (~27 MB) ไว้ใน `dist/` ตัว transformers.js โหลดจาก jsDelivr แล้วแคชเอง (ดู `vite.config.ts`)
+- Cloudflare จำกัดไฟล์ละ 25 MB เลยไม่ bundle ONNX Runtime `.wasm` (~27 MB) ไว้ใน `dist/` ตัว transformers.js โหลดจาก jsDelivr แล้วแคชเอง (ดู `vite.config.ts`)

@@ -1,0 +1,11 @@
+// Cloudflare Workers Builds deploys this (build: `bun run build`, deploy: `npx wrangler deploy`).
+// A Worker with static assets only: no script, Cloudflare serves dist/ straight from its edge.
+{
+  "name": "profwhisper",
+  "compatibility_date": "2026-12-13",
+  "assets": {
+    "directory": "./dist",
+    // One page app: any unknown path gets index.html.
+    "not_found_handling": "single-page-application"
+  }
+}
