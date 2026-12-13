@@ -1,80 +1,117 @@
 <script lang="ts">
-  import { flushSync } from 'svelte'
+  import { flushSync, onDestroy } from 'svelte'
   import { potato, setPotato } from '$shared/potato.svelte'
+  import PotatoEvolution, { type EvolutionDirection } from './PotatoEvolution.svelte'
 
-  let button: HTMLButtonElement
-  let switching = false
   /** Set on the first press, so the potato pops when it changes but not when the page loads. */
   let pressed = $state(false)
+  let evolving = $state<{ direction: EvolutionDirection; targetOn: boolean } | null>(null)
+  let activeTransition: ViewTransition | null = null
+  let blurRaf = 0
 
   /** Matches index.html's font link: what the normal look needs before it's shown. */
   const WEB_FONT = ['400', '500', '600', '700'].map((w) => `${w} 1em "IBM Plex Sans Thai"`)
 
-  function centerOf(el: HTMLElement): [number, number] {
-    const box = el.getBoundingClientRect()
-    return [box.left + box.width / 2, box.top + box.height / 2]
+  function clearBlurClasses() {
+    if (blurRaf) {
+      cancelAnimationFrame(blurRaf)
+      blurRaf = 0
+    }
+    const root = document.documentElement
+    root.classList.remove('potato-blurred', 'potato-blur-transition')
   }
 
   /**
-   * Switch with the potato look growing out of the potato in a circle, and shrinking back into it when switching off.
-   * Browsers without view transitions, or set to reduce motion, switch at once.
+   * Switch with a potato evolution animation:
+   * - potato -> normal: forward evolution (potato -> potato battery -> XP CRT -> modern AI)
+   * - normal -> potato: reverse evolution (modern AI -> XP CRT -> potato battery -> potato)
+   * Users with prefers-reduced-motion switch immediately without animation.
    */
-  async function toggle() {
-    if (switching) return
-    const on = !potato.on
-    // Both change in one update, so only the new potato pops (the old one is replaced, not animated).
+  function toggle() {
+    if (evolving) return
+    const targetOn = !potato.on
     const flip = () => {
       pressed = true
-      setPotato(on)
+      setPotato(targetOn)
     }
-    if (!('startViewTransition' in document) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
       flip()
       return
     }
-    switching = true
-    const root = document.documentElement
-    try {
-      // Leaving potato mode brings back the web font: give it a moment to arrive so the text doesn't jump after the reveal.
-      if (!on) {
-        await Promise.race([
-          Promise.all(WEB_FONT.map((f) => document.fonts.load(f, 'กA'))).catch(() => {}),
-          new Promise((r) => setTimeout(r, 350)),
-        ])
-      }
 
-      // The circle is centred on the potato that was pressed (it sits at the same spot in both looks).
-      const [x, y] = centerOf(button)
-      root.classList.toggle('potato-leaving', !on)
-      const transition = document.startViewTransition(() => flushSync(flip))
-      await transition.ready
-      const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
-      const circles = [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`]
-      const reveal = root.animate(
-        { clipPath: on ? circles : circles.reverse() },
-        {
-          duration: on ? 650 : 550,
-          easing: 'cubic-bezier(0.45, 0, 0.25, 1)',
-          // Hold the last circle until the transition is torn down: without it, the frame after the animation shows the
-          // whole old picture again (a one-frame flash when switching off).
-          fill: 'forwards',
-          pseudoElement: on ? '::view-transition-new(root)' : '::view-transition-old(root)',
-        },
-      )
-      await transition.finished
-      reveal.cancel() // the pictures are gone by now; drop the held circle
-    } catch {
-      // The browser skipped the animation (e.g. the tab was hidden): the switch itself still happened.
-    } finally {
-      root.classList.remove('potato-leaving')
-      switching = false
+    // Leaving potato mode brings back the web font: start loading it right away so it's ready before the cross-fade.
+    if (!targetOn && 'fonts' in document) {
+      void Promise.all(WEB_FONT.map((f) => document.fonts.load(f, 'กA'))).catch(() => {})
     }
+
+    const root = document.documentElement
+    root.classList.add('potato-blur-transition')
+    evolving = {
+      direction: targetOn ? 'devolve' : 'evolve',
+      targetOn,
+    }
+
+    // Blur the background smoothly starting on the next paint frame.
+    blurRaf = requestAnimationFrame(() => {
+      blurRaf = requestAnimationFrame(() => {
+        blurRaf = 0
+        if (evolving) root.classList.add('potato-blurred')
+      })
+    })
   }
+
+  function handleSwap(immediate = false) {
+    if (!evolving) return
+    const { targetOn } = evolving
+    const commit = () =>
+      flushSync(() => {
+        pressed = true
+        setPotato(targetOn)
+      })
+
+    if (!immediate && 'startViewTransition' in document) {
+      try {
+        const vt = document.startViewTransition(commit)
+        activeTransition = vt
+        void vt.finished
+          .catch(() => {})
+          .finally(() => {
+            if (activeTransition === vt) activeTransition = null
+          })
+        return
+      } catch {
+        // Fallback to direct swap if view transitions are unavailable in this frame.
+      }
+    }
+    commit()
+  }
+
+  function handleExitStart() {
+    // Un-blur the background in lockstep with the evolution card fading out.
+    document.documentElement.classList.remove('potato-blurred')
+  }
+
+  function handleDone() {
+    if (activeTransition) {
+      try {
+        activeTransition.skipTransition()
+      } catch {
+        // Already finished.
+      }
+      activeTransition = null
+    }
+    clearBlurClasses()
+    evolving = null
+  }
+
+  onDestroy(() => {
+    clearBlurClasses()
+  })
 </script>
 
-<!-- One floating potato at the bottom right: a faint outline when off, a golden potato when on. It pops when pressed,
-     and the new look grows out of it. -->
+<!-- One floating potato at the bottom right: a faint outline when off, a golden potato when on. -->
 <button
-  bind:this={button}
   type="button"
   class="potato-switch"
   class:on={potato.on}
@@ -102,6 +139,15 @@
     {/key}
   </span>
 </button>
+
+{#if evolving}
+  <PotatoEvolution
+    direction={evolving.direction}
+    onSwap={handleSwap}
+    onExitStart={handleExitStart}
+    onDone={handleDone}
+  />
+{/if}
 
 <style>
   /* Floats at the same spot in both looks (html has a stable scrollbar gutter), so it stays under the pointer. */
