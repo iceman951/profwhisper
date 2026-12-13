@@ -214,6 +214,11 @@ export const POTATO_MODELS: SttModel[] = STT_MODELS.filter((m) => m.engine !== '
 
 export const findModel = (id: string): SttModel | undefined => STT_MODELS.find((m) => m.id === id)
 
-export const supportsBoost = (m: SttModel): boolean => m.engine !== 'ctc'
+/**
+ * Real term boosting only exists in the RNN-T and Paxa decoders. Whisper can only take terms as a text
+ * prompt, and the Thai fine-tunes were never trained with one: on real lectures a preset-sized prompt
+ * made OpenThai return nothing or loop on the terms ("EPS EPS…"), and even 15 terms dropped speech.
+ */
+export const supportsBoost = (m: SttModel): boolean => m.engine === 'rnnt' || m.engine === 'paxa'
 
 export const TASK = 'automatic-speech-recognition'

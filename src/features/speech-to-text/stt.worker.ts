@@ -10,7 +10,7 @@ import type { Engine } from './engines/types'
 import { deleteWhisperCache, isWhisperCached, loadWhisper } from './engines/whisper'
 import { levelsPerSecond, SAMPLE_RATE } from './audio'
 import { LongAudio, quietCut } from './long-audio'
-import { findModel } from './models'
+import { findModel, supportsBoost } from './models'
 import type { Segment, WorkerRequest, WorkerResponse } from './protocol'
 
 /**
@@ -150,6 +150,8 @@ async function transcribeSections(
 ) {
   if (!current) throw new Error('ยังไม่ได้โหลดโมเดล')
   const { engine } = current
+  const model = findModel(current.modelId)
+  if (model && !supportsBoost(model)) boost = undefined // e.g. a resume after switching to a model without boost
   const { duration } = source
   post({ type: 'duration', seconds: duration })
 
