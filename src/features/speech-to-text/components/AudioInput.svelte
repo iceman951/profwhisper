@@ -23,6 +23,7 @@
   const selectedModel = $derived(findModel(stt.modelId))
   const isWhisper = $derived(selectedModel?.engine === 'whisper')
   const canBoost = $derived(selectedModel ? supportsBoost(selectedModel) : true)
+  const dlFinalizing = $derived(stt.download.total > 0 && stt.download.loaded >= stt.download.total)
 
   function isPresetActive(preset: BoostPreset): boolean {
     return preset.terms.every((t) => boostTermSet.has(t))
@@ -260,7 +261,7 @@
   >
     {#if stt.phase === 'downloading'}
       <span class="spinner" aria-hidden="true"></span>
-      <span>กำลังดาวน์โหลดโมเดล…</span>
+      <span>{dlFinalizing ? 'กำลังเตรียมโมเดล…' : 'กำลังดาวน์โหลดโมเดล…'}</span>
     {:else if processing}
       <span class="spinner" aria-hidden="true"></span>
       <span>กำลังแปลง…</span>

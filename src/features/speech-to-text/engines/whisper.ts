@@ -12,11 +12,19 @@ import type { Backend } from '$shared/device'
 import { SAMPLE_RATE } from '../audio'
 import { TASK, type WhisperModel } from '../models'
 import type { Segment } from '../protocol'
+import { collapseLoops, loopChars } from './repetition'
 import type { DownloadProgress, Engine } from './types'
 
 const CHUNK_S = 30 // Whisper's native window
 const STRIDE_S = 5 // overlap between windows so words on the edge aren't cut
 const MAX_PROMPT_TOKENS = 200
+// Greedy decoding sometimes locks into a loop ("ก็ก็ก็…"), more so with q4 weights and hard audio.
+// Like openai-whisper's fallback, a looping window is decoded again with stricter settings and the
+// cleanest attempt wins. n = 10 tokens is long enough not to block normal Thai phrases that recur.
+const FALLBACKS = [
+  { no_repeat_ngram_size: 10 },
+  { no_repeat_ngram_size: 10, do_sample: true, temperature: 0.5 },
+]
 
 type WhisperModelInternals = {
   generate: (...args: unknown[]) => Promise<unknown>
@@ -117,16 +125,39 @@ async function transcribe(
 
   const prompt = buildPrompt(asr, language, boost)
 
+  const tokenizer = asr.tokenizer as WhisperTokenizer & { timestamp_begin: number }
+  const textOf = (out: Tensor) =>
+    tokenizer.decode(
+      (out.tolist()[0] as bigint[]).map(Number).filter((t) => t < tokenizer.timestamp_begin),
+      { skip_special_tokens: true },
+    )
+
   const model = asr.model as unknown as WhisperModelInternals
   const generate = model.generate
   model.generate = async (...args) => {
-    const out = await generate.apply(model, args)
+    const start = preview.length
+    let best: { out: unknown; loop: number } | null = null
+    let retried = false
+    for (const extra of [null, ...FALLBACKS]) {
+      retried = extra !== null
+      if (extra) preview = preview.slice(0, start) // the retry streams its own text
+      const call = extra ? [{ ...(args[0] as object), ...extra }, ...args.slice(1)] : args
+      let out = await generate.apply(model, call)
+      if (!(out instanceof Tensor) || out.dims.length !== 2) {
+        best = { out, loop: 0 }
+        break
+      }
+      if (prompt && out.dims[1] > prompt.prefixLen) out = out.slice(null, [prompt.prefixLen, out.dims[1]])
+      const loop = loopChars(textOf(out as Tensor))
+      if (!best || loop < best.loop) best = { out, loop }
+      if (loop === 0) break
+    }
+    if (retried && best?.out instanceof Tensor) {
+      preview = preview.slice(0, start) + collapseLoops(textOf(best.out))
+    }
     done++
     report()
-    if (prompt && out instanceof Tensor && out.dims.length === 2 && out.dims[1] > prompt.prefixLen) {
-      return out.slice(null, [prompt.prefixLen, out.dims[1]])
-    }
-    return out
+    return best?.out
   }
 
   // Streams text while it's generated so the user sees something right away.
@@ -155,7 +186,7 @@ async function transcribe(
   const segments: Segment[] = (output.chunks ?? []).map((c) => ({
     start: c.timestamp[0],
     end: c.timestamp[1] ?? null,
-    text: c.text,
+    text: collapseLoops(c.text),
   }))
-  return { text: output.text, segments }
+  return { text: collapseLoops(output.text), segments }
 }

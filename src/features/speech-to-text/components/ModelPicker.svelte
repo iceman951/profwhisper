@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatBytes } from '$shared/format'
   import { potato } from '$shared/potato.svelte'
   import Icon from '$shared/ui/Icon.svelte'
   import { findModel, LEADERBOARD_URL, POTATO_MAX_MB } from '../models'
@@ -22,7 +23,18 @@
   const selectedReady = $derived(stt.modelReady)
   const cachedModels = $derived(stt.models.filter((m) => stt.cachedModelIds.includes(m.id)))
   const cachedTotalMB = $derived(cachedModels.reduce((sum, m) => sum + m.sizeMB[backend], 0))
-  const dlPct = $derived(stt.download.total > 0 ? Math.round((stt.download.loaded / stt.download.total) * 100) : 0)
+  const hasDownloadBytes = $derived(stt.download.total > 0)
+  const dlPct = $derived(hasDownloadBytes ? Math.min(100, Math.round((stt.download.loaded / stt.download.total) * 100)) : 0)
+  const dlFinalizing = $derived(hasDownloadBytes && stt.download.loaded >= stt.download.total)
+  const dlSummary = $derived(
+    dlFinalizing
+      ? 'ดาวน์โหลดครบแล้ว · กำลังเตรียมโมเดล…'
+      : hasDownloadBytes
+        ? `กำลังดาวน์โหลด · ${formatBytes(stt.download.loaded)} / ${formatBytes(stt.download.total)}`
+        : selectedCached
+          ? 'กำลังโหลดโมเดลเข้าหน่วยความจำ…'
+          : 'กำลังเชื่อมต่อเพื่อดาวน์โหลด…',
+  )
   const CER_TITLE = 'อัตราตัวอักษรผิด (CER) จาก Thai ASR Leaderboard แบบ Offline ไม่รวมชุดภาษาอีสาน ยิ่งน้อยยิ่งแม่น'
   const visibleModels = $derived(filter === 'cached' && cachedModels.length > 0 ? cachedModels : stt.models)
 
@@ -94,57 +106,92 @@
     class:ready={selectedReady}
     class:busy={stt.busy}
   >
-    <div class="bar-left">
-      <span
-        class="status-dot"
-        class:ready={selectedReady}
-        class:cached={selectedCached && !selectedReady}
-        aria-hidden="true"
-      ></span>
-      <div class="bar-info">
-        <div class="bar-title-line">
-          <span class="bar-name">{selectedModel.name}</span>
-          {#if selectedModel.recommended}
-            <span class="badge-chip">แนะนำ</span>
-          {/if}
+    <div class="bar-main">
+      <div class="bar-left">
+        <span
+          class="status-dot"
+          class:ready={selectedReady}
+          class:cached={selectedCached && !selectedReady && !downloading}
+          class:loading={downloading}
+          aria-hidden="true"
+        ></span>
+        <div class="bar-info">
+          <div class="bar-title-line">
+            <span class="bar-name">{selectedModel.name}</span>
+            {#if selectedModel.recommended}
+              <span class="badge-chip">แนะนำ</span>
+            {/if}
+          </div>
+          <span class="bar-meta">
+            {#if downloading}
+              {dlFinalizing
+                ? 'กำลังเตรียมโมเดล'
+                : selectedCached
+                  ? 'กำลังโหลดเข้าหน่วยความจำ'
+                  : 'กำลังดาวน์โหลด'}
+            {:else if selectedReady}
+              พร้อมใช้งาน
+            {:else if selectedCached}
+              โหลดไว้แล้วในเครื่อง
+            {:else}
+              ยังไม่โหลด
+            {/if}
+            · ~{selectedModel.sizeMB[backend]} MB · <span title={CER_TITLE}>ผิด {selectedModel.cer.toFixed(1)}%</span>
+          </span>
         </div>
-        <span class="bar-meta">
-          {#if selectedReady}
-            พร้อมใช้งาน
-          {:else if selectedCached}
-            โหลดไว้แล้วในเครื่อง
-          {:else}
-            ยังไม่โหลด
-          {/if}
-          · ~{selectedModel.sizeMB[backend]} MB · <span title={CER_TITLE}>ผิด {selectedModel.cer.toFixed(1)}%</span>
-        </span>
+      </div>
+
+      <div class="bar-actions">
+        {#if !selectedCached && !downloading}
+          <button
+            type="button"
+            class="bar-btn download"
+            disabled={stt.busy}
+            onclick={() => stt.downloadModel(selectedModel.id)}
+          >
+            <Icon name="download" size={14} />
+            <span>ดาวน์โหลด</span>
+          </button>
+        {/if}
+
+        <button
+          type="button"
+          class="bar-btn trigger"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onclick={openModal}
+        >
+          <span>เปลี่ยนโมเดล</span>
+          <Icon name="chevron-down" size={15} />
+        </button>
       </div>
     </div>
 
-    <div class="bar-actions">
-      {#if !selectedCached}
-        <button
-          type="button"
-          class="bar-btn download"
-          disabled={stt.busy || downloading}
-          onclick={() => stt.downloadModel(selectedModel.id)}
-        >
-          <Icon name="download" size={14} />
-          <span>ดาวน์โหลด</span>
-        </button>
-      {/if}
-
-      <button
-        type="button"
-        class="bar-btn trigger"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onclick={openModal}
-      >
-        <span>เปลี่ยนโมเดล</span>
-        <Icon name="chevron-down" size={15} />
-      </button>
-    </div>
+    {#if downloading}
+      <div class="bar-progress" role="status" aria-live="polite">
+        <div class="dl-top">
+          <span>
+            {#if dlFinalizing}
+              กำลังโหลดโมเดลเข้าหน่วยความจำ…
+            {:else if hasDownloadBytes}
+              {formatBytes(stt.download.loaded)} / {formatBytes(stt.download.total)}
+            {:else if selectedCached}
+              กำลังเตรียมโมเดล…
+            {:else}
+              ขนาดโดยประมาณ ~{selectedModel.sizeMB[backend]} MB
+            {/if}
+          </span>
+          <span class="dl-pct">{hasDownloadBytes ? `${dlPct}%` : '…'}</span>
+        </div>
+        <div class="dl-track">
+          <div
+            class="dl-fill"
+            class:indeterminate={!hasDownloadBytes}
+            style:width={hasDownloadBytes ? `${dlPct}%` : undefined}
+          ></div>
+        </div>
+      </div>
+    {/if}
   </div>
 
   {#if potato.on}
@@ -218,16 +265,18 @@
       {/if}
     </div>
 
-    {#if downloading && stt.download}
-      <div class="dl-bar" role="status">
+    {#if downloading}
+      <div class="dl-bar" role="status" aria-live="polite">
         <div class="dl-top">
-          <span>
-            กำลังดาวน์โหลด {selectedModel.name}
-          </span>
-          <span class="dl-pct">{dlPct}%</span>
+          <span>{selectedModel.name} · {dlSummary}</span>
+          <span class="dl-pct">{hasDownloadBytes ? `${dlPct}%` : '…'}</span>
         </div>
         <div class="dl-track">
-          <div class="dl-fill" style:width="{dlPct}%"></div>
+          <div
+            class="dl-fill"
+            class:indeterminate={!hasDownloadBytes}
+            style:width={hasDownloadBytes ? `${dlPct}%` : undefined}
+          ></div>
         </div>
       </div>
     {/if}
@@ -312,7 +361,7 @@
                 }}
               >
                 <Icon name="download" size={14} />
-                <span>{downloading && active ? `${dlPct}%` : 'โหลด'}</span>
+                <span>{downloading && active ? 'กำลังโหลด…' : 'โหลด'}</span>
               </button>
             {/if}
           </div>
@@ -375,16 +424,29 @@
 
   /* Inline combobox trigger bar */
   .model-bar {
+    display: grid;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    box-shadow: var(--shadow-xs);
+    overflow: hidden;
+    transition: border-color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard);
+  }
+
+  .bar-main {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
     padding: 12px 14px;
-    border-radius: var(--radius-md);
-    border: 1px solid var(--border-strong);
-    background: var(--surface);
-    box-shadow: var(--shadow-xs);
-    transition: border-color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard);
+  }
+
+  .bar-progress {
+    display: grid;
+    gap: 6px;
+    padding: 9px 14px 11px;
+    background: var(--surface-2);
+    border-top: 1px solid var(--border);
   }
 
   .model-bar:hover:not(.busy) {
@@ -418,6 +480,23 @@
 
   .status-dot.cached {
     background: var(--dot-green);
+  }
+
+  .status-dot.loading {
+    background: var(--accent);
+    animation: dot-pulse 1.1s ease-in-out infinite;
+  }
+
+  @keyframes dot-pulse {
+    0%,
+    100% {
+      opacity: 0.35;
+      transform: scale(0.85);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1.1);
+    }
   }
 
   .bar-info {
@@ -652,7 +731,8 @@
   }
 
   .dl-track {
-    height: 4px;
+    position: relative;
+    height: 5px;
     border-radius: var(--radius-pill);
     background: var(--border);
     overflow: hidden;
@@ -660,8 +740,23 @@
 
   .dl-fill {
     height: 100%;
+    border-radius: var(--radius-pill);
     background: var(--accent);
     transition: width 160ms ease;
+  }
+
+  .dl-fill.indeterminate {
+    width: 38%;
+    animation: dl-slide 1.2s ease-in-out infinite;
+  }
+
+  @keyframes dl-slide {
+    0% {
+      transform: translateX(-110%);
+    }
+    100% {
+      transform: translateX(300%);
+    }
   }
 
   /* Flat hairline-divided list */
@@ -886,7 +981,7 @@
   }
 
   @media (max-width: 600px) {
-    .model-bar {
+    .bar-main {
       flex-direction: column;
       align-items: stretch;
     }
@@ -1053,6 +1148,7 @@
 
   :global(html.potato) .dialog-toolbar,
   :global(html.potato) .dl-bar,
+  :global(html.potato) .bar-progress,
   :global(html.potato) .dialog-footer {
     background: var(--surface);
     border-color: var(--border);
