@@ -4,6 +4,8 @@
   import PotatoSwitch from '$shared/ui/PotatoSwitch.svelte'
   import SpeechToText from '$features/speech-to-text/SpeechToText.svelte'
 
+  const REPO_URL = 'https://github.com/iceman951/profwhisper'
+
   let backend = $state<Backend | null>(null)
   detectBackend().then((b) => (backend = b))
 </script>
@@ -18,16 +20,27 @@
 
       <div class="topbar-actions">
         {#if backend}
-        <span
-          class="pill engine"
-          title={backend === 'webgpu'
-            ? 'ใช้การ์ดจอประมวลผล (เร็วกว่า)'
-            : 'เบราว์เซอร์นี้ไม่รองรับ WebGPU จึงใช้ CPU (ช้ากว่า)'}
-        >
-          <span class="dot" data-variant={backend === 'webgpu' ? undefined : 'neutral'} aria-hidden="true"></span>
-          <span>{backend === 'webgpu' ? 'WebGPU' : 'CPU (WASM)'}</span>
-        </span>
+          <span
+            class="pill engine"
+            title={backend === 'webgpu'
+              ? 'ใช้การ์ดจอประมวลผล (เร็วกว่า)'
+              : 'เบราว์เซอร์นี้ไม่รองรับ WebGPU จึงใช้ CPU (ช้ากว่า)'}
+          >
+            <span class="dot" data-variant={backend === 'webgpu' ? undefined : 'neutral'} aria-hidden="true"></span>
+            <span>{backend === 'webgpu' ? 'WebGPU' : 'CPU (WASM)'}</span>
+          </span>
         {/if}
+
+        <a
+          class="repo-link"
+          href={REPO_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="เปิดซอร์สโค้ดบน GitHub"
+          title="ดูซอร์สโค้ด ProfWhisper บน GitHub"
+        >
+          <Icon name="github" size={18} />
+        </a>
       </div>
     </nav>
   </header>
@@ -42,8 +55,10 @@
 
   <footer>
     <div class="footer-inner">
-      โมเดลทำงานในเบราว์เซอร์ทั้งหมด · Powered by
-      <a href="https://huggingface.co/docs/transformers.js" target="_blank" rel="noreferrer">transformers.js</a>
+      โมเดลทำงานในเบราว์เซอร์ทั้งหมด · โอเพนซอร์สบน
+      <a href={REPO_URL} target="_blank" rel="noopener noreferrer">GitHub</a>
+      · Powered by
+      <a href="https://huggingface.co/docs/transformers.js" target="_blank" rel="noopener noreferrer">transformers.js</a>
     </div>
   </footer>
 </div>
@@ -102,6 +117,29 @@
     height: var(--size-element-sm);
     padding: 0 14px;
     box-shadow: var(--shadow-xs);
+  }
+
+  .repo-link {
+    display: inline-grid;
+    place-items: center;
+    width: var(--size-element-sm);
+    height: var(--size-element-sm);
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-2);
+    box-shadow: var(--shadow-xs);
+    text-decoration: none;
+    transition:
+      color var(--duration-fast) var(--ease-standard),
+      border-color var(--duration-fast) var(--ease-standard),
+      background-color var(--duration-fast) var(--ease-standard);
+  }
+
+  .repo-link:hover {
+    color: var(--text);
+    border-color: var(--border-strong);
+    background: var(--surface-2);
   }
 
   main {
@@ -209,6 +247,20 @@
 
   :global(html.potato) .engine .dot[data-variant='neutral'] {
     background: #cfdcf3;
+  }
+
+  :global(html.potato) .repo-link,
+  :global(html.potato) .repo-link:hover {
+    width: 26px;
+    height: 24px;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    color: #ffffff;
+  }
+
+  :global(html.potato) .repo-link:hover {
+    background: rgba(255, 255, 255, 0.16);
   }
 
   :global(html.potato) footer {

@@ -13,6 +13,9 @@ import type { Backend } from '$shared/device'
 /** Hugging Face account that hosts our converted copies (see scripts/convert). */
 export const HF_OWNER = 'reclusive908'
 
+/** Source of the weighted Thai CER scores shown for each model. */
+export const LEADERBOARD_URL = 'https://thai-asr-leaderboard.visai.ai/'
+
 interface BaseModel {
   /** Hugging Face repo id; also the model's key in the app. */
   id: string

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { potato } from '$shared/potato.svelte'
   import Icon from '$shared/ui/Icon.svelte'
-  import { findModel, POTATO_MAX_MB } from '../models'
+  import { findModel, LEADERBOARD_URL, POTATO_MAX_MB } from '../models'
   import type { SpeechToText } from '../stt.svelte'
 
   interface Props {
@@ -171,6 +171,11 @@
         <h2>เลือกโมเดลถอดเสียง</h2>
         <p class="dialog-sub">
           ทำงานบนเบราว์เซอร์ทั้งหมด ({backend === 'webgpu' ? 'WebGPU' : 'CPU / WASM'}) · โหลดแล้ว {cachedModels.length}/{stt.models.length} โมเดล
+          <span aria-hidden="true">·</span>
+          <a class="leaderboard-inline" href={LEADERBOARD_URL} target="_blank" rel="noopener noreferrer">
+            <span>Thai ASR Leaderboard</span>
+            <Icon name="external-link" size={11} />
+          </a>
         </p>
       </div>
       <button
@@ -285,10 +290,10 @@
                 class="row-action danger"
                 class:confirming
                 disabled={stt.busy || deleting}
-                title={confirming ? 'กดอีกครั้งเพื่อลบไฟล์โมเดลออกจากเครื่อง' : 'ลบไฟล์โมเดลที่โหลดไว้'}
+                title={confirming ? 'กดอีกครั้งเพื่อถอนการติดตั้งโมเดลออกจากเครื่อง' : 'ถอนการติดตั้งโมเดลที่โหลดไว้'}
                 onclick={(e) => requestDelete(e, m.id)}
               >
-                <Icon name="trash" size={14} />
+                <Icon name="uninstall" size={15} />
                 {#if deleting}
                   <span>กำลังลบ...</span>
                 {:else if confirming}
@@ -558,6 +563,19 @@
 
   .close-btn:hover {
     background: var(--surface-3);
+    color: var(--text);
+  }
+
+  .leaderboard-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    color: var(--text-2);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .leaderboard-inline:hover {
     color: var(--text);
   }
 
@@ -1009,6 +1027,11 @@
 
   :global(html.potato) .dialog-sub {
     color: #dce8ff;
+  }
+
+  :global(html.potato) .leaderboard-inline,
+  :global(html.potato) .leaderboard-inline:hover {
+    color: #ffffff;
   }
 
   :global(html.potato) .close-btn,

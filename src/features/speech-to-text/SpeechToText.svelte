@@ -2,6 +2,7 @@
   import EditorialArt from '$shared/ui/EditorialArt.svelte'
   import Icon from '$shared/ui/Icon.svelte'
   import AudioInput from './components/AudioInput.svelte'
+  import ModelCredits from './components/ModelCredits.svelte'
   import TranscriptView from './components/TranscriptView.svelte'
   import { SpeechToText } from './stt.svelte'
 
@@ -56,6 +57,8 @@
       <TranscriptView {stt} />
     </section>
   {/if}
+
+  <ModelCredits />
 </div>
 
 <style>

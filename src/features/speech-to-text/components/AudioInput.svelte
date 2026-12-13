@@ -159,11 +159,13 @@
 
 <input bind:this={input} type="file" accept="audio/*,video/*" hidden onchange={(e) => pick(e.currentTarget.files)} />
 
+<!-- Only for models that can use it. What was typed is kept while another model is picked. -->
+{#if canBoost}
 <div class="boost-wrap">
   <label class="boost-field">
     <span class="boost-head">
       <span>ชื่อและคำเฉพาะที่ต้องการให้จำได้แม่นขึ้น</span>
-      {#if canBoost && boostTerms.length > 0}
+      {#if boostTerms.length > 0}
         <span class="boost-count">{boostTerms.length} คำ</span>
       {/if}
     </span>
@@ -176,10 +178,8 @@
       spellcheck="false"
     />
   </label>
-  {#if !canBoost}
-    <small class="boost-note">โมเดลนี้ยังไม่รองรับคำเฉพาะ · รองรับใน Paxa, Whisper และ RNN-T</small>
-  {/if}
 </div>
+{/if}
 
 <ModelPicker {stt} />
 
@@ -383,11 +383,6 @@
     font-size: 0.78rem;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
-  }
-
-  .boost-note {
-    font-size: 0.8rem;
-    color: var(--muted);
   }
 
   .action-bar {
