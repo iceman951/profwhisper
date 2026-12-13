@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { defineConfig, type Plugin } from 'vite'
 
@@ -22,9 +23,13 @@ function dropOnnxWasm(): Plugin {
   }
 }
 
+// Shown next to the name in the top bar; bump "version" in package.json to change it.
+const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [svelte(), dropOnnxWasm()],
+  define: { __APP_VERSION__: JSON.stringify(version) },
   resolve: {
     alias: { $shared: '/src/shared', $features: '/src/features' },
   },

@@ -16,6 +16,7 @@
       <a class="brand" href="/">
         <Icon name="waveform" size={20} strokeWidth={2.2} />
         <span class="brand-name">ProfWhisper</span>
+        <span class="version" title="เวอร์ชัน {__APP_VERSION__}">v{__APP_VERSION__}</span>
       </a>
 
       <div class="topbar-actions">
@@ -105,6 +106,19 @@
     font-size: 1.05rem;
     letter-spacing: -0.02em;
     color: var(--text);
+  }
+
+  .version {
+    align-self: center;
+    padding: 2px 7px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    color: var(--muted);
+    font-size: var(--font-size-xs);
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: 0.01em;
+    font-variant-numeric: tabular-nums;
   }
 
   .topbar-actions {
@@ -223,6 +237,13 @@
     font: italic 700 14px 'Trebuchet MS', Tahoma, sans-serif;
     letter-spacing: 0;
     color: #ffffff;
+  }
+
+  :global(html.potato) .version {
+    padding: 0;
+    border: 0;
+    color: rgba(255, 255, 255, 0.78);
+    font: 11px Tahoma, Verdana, sans-serif;
   }
 
   :global(html.potato) .topbar-actions {
