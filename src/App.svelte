@@ -16,7 +16,6 @@
         <span class="brand-name">ProfWhisper</span>
       </a>
 
-      <!-- The potato sits last, so its place doesn't depend on the engine label (it stays under the pointer in both looks). -->
       <div class="topbar-actions">
         {#if backend}
         <span
@@ -29,7 +28,6 @@
           <span>{backend === 'webgpu' ? 'WebGPU' : 'CPU (WASM)'}</span>
         </span>
         {/if}
-        <PotatoSwitch />
       </div>
     </nav>
   </header>
@@ -38,6 +36,9 @@
     <!-- Only one feature for now. When there are more, swap this for a tiny hash router. -->
     <SpeechToText />
   </main>
+
+  <!-- Floats at the bottom right, outside the header: the header's blur would pin a fixed child to the header. -->
+  <PotatoSwitch />
 
   <footer>
     <div class="footer-inner">
@@ -135,10 +136,10 @@
     color: var(--text);
   }
 
-  /* Potato mode: a blue taskbar (no see-through blur): the name on a green button that runs into the left edge, the
-     engine and potato in a lighter tray that runs into the right edge. Same height and padding as the normal bar, so
-     the potato is at exactly the same spot in both looks and stays under the pointer when it's pressed. */
+  /* Potato mode: a 30px XP-style taskbar (no see-through blur): the name on a green start button that runs into the
+     left edge, the engine in a lighter tray that runs into the right edge. */
   :global(html.potato) .topbar {
+    height: 30px;
     overflow: hidden;
     background: linear-gradient(180deg, #3c86f0 0%, #2560d8 9%, #2156d2 50%, #235bd8 86%, #1940a6 100%);
   }
@@ -163,10 +164,16 @@
   }
 
   :global(html.potato) .brand {
-    padding: 0 24px 0 4px;
-    border-radius: 0 22px 22px 0;
+    gap: 6px;
+    padding: 0 18px 0 2px;
+    border-radius: 0 14px 14px 0;
     background: linear-gradient(180deg, #5cb557 0%, #3d9a39 12%, #368f33 50%, #2f882c 85%, #1f6c1d 100%);
     color: #ffffff;
+  }
+
+  :global(html.potato) .brand :global(svg) {
+    width: 16px;
+    height: 16px;
   }
 
   :global(html.potato) .brand::before {
@@ -175,13 +182,13 @@
   }
 
   :global(html.potato) .brand-name {
-    font: italic 700 16px 'Trebuchet MS', Tahoma, sans-serif;
+    font: italic 700 14px 'Trebuchet MS', Tahoma, sans-serif;
     letter-spacing: 0;
     color: #ffffff;
   }
 
   :global(html.potato) .topbar-actions {
-    padding-left: 8px;
+    padding-left: 10px;
     border-left: 1px solid #0f3fa8;
     background: linear-gradient(180deg, #1b8ff0 0%, #14a2ef 10%, #0e8ae6 50%, #0f97ee 86%, #0b62cf 100%);
   }
@@ -197,6 +204,7 @@
     border: 0;
     background: transparent;
     color: #ffffff;
+    font-size: 12px;
   }
 
   :global(html.potato) .engine .dot[data-variant='neutral'] {
@@ -205,6 +213,13 @@
 
   :global(html.potato) footer {
     border-top: 0;
+  }
+
+  /* Where the floating potato reaches the centred column, leave room under the footer so it can scroll clear of it. */
+  @media (max-width: 900px) {
+    .footer-inner {
+      padding-bottom: 88px;
+    }
   }
 
   @media (max-width: 600px) {

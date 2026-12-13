@@ -49,15 +49,19 @@
       await transition.ready
       const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
       const circles = [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`]
-      root.animate(
+      const reveal = root.animate(
         { clipPath: on ? circles : circles.reverse() },
         {
           duration: on ? 650 : 550,
           easing: 'cubic-bezier(0.45, 0, 0.25, 1)',
+          // Hold the last circle until the transition is torn down: without it, the frame after the animation shows the
+          // whole old picture again (a one-frame flash when switching off).
+          fill: 'forwards',
           pseudoElement: on ? '::view-transition-new(root)' : '::view-transition-old(root)',
         },
       )
       await transition.finished
+      reveal.cancel() // the pictures are gone by now; drop the held circle
     } catch {
       // The browser skipped the animation (e.g. the tab was hidden): the switch itself still happened.
     } finally {
@@ -67,7 +71,8 @@
   }
 </script>
 
-<!-- One potato: a faint outline when off, a golden potato when on. It pops when pressed, and the new look grows out of it. -->
+<!-- One floating potato at the bottom right: a faint outline when off, a golden potato when on. It pops when pressed,
+     and the new look grows out of it. -->
 <button
   bind:this={button}
   type="button"
@@ -83,7 +88,7 @@
 >
   <span class="spud-wrap" aria-hidden="true">
     {#key potato.on}
-      <svg class="spud-icon" class:pop={pressed} viewBox="0 0 24 24" width="26" height="26">
+      <svg class="spud-icon" class:pop={pressed} viewBox="0 0 24 24" width="30" height="30">
         <path
           class="spud"
           d="M2.6 12.9c-.6-3.6 2.2-6.7 5.9-7.5 2.5-.5 4.1.3 6.3.1 3.3-.3 6.3 1.7 6.5 5 .2 2.8-1.1 4.6-2.9 6-2.3 1.8-5.6 2.8-8.9 2.2-3.6-.5-6.4-2.5-6.9-5.8Z"
@@ -99,12 +104,22 @@
 </button>
 
 <style>
+  /* Floats at the same spot in both looks (html has a stable scrollbar gutter), so it stays under the pointer. */
   .potato-switch {
-    width: var(--size-element-sm);
-    height: var(--size-element-sm);
+    position: fixed;
+    right: max(20px, env(safe-area-inset-right));
+    bottom: max(20px, env(safe-area-inset-bottom));
+    z-index: 30;
+    width: 52px;
+    height: 52px;
     padding: 0;
+    border-radius: 50%;
     color: var(--muted);
-    box-shadow: var(--shadow-xs);
+    box-shadow: var(--shadow-hover);
+  }
+
+  .potato-switch:hover:not(:disabled) {
+    box-shadow: var(--shadow-hover);
   }
 
   .spud-wrap {
@@ -153,29 +168,26 @@
     animation: pop 460ms ease-out;
   }
 
-  /* Potato mode: sits in the taskbar tray (no button face). The pop stays: it's the switch's whole point, and it's one
-     small transform. */
+  /* Potato mode: a round XP button (flat, no drop shadow; the orange ring on hover). The pop stays: it's the
+     switch's whole point, and it's one small transform. */
   :global(html.potato) .potato-switch,
   :global(html.potato) .potato-switch:hover:not(:disabled),
   :global(html.potato) .potato-switch:active:not(:disabled) {
-    width: 36px;
-    height: 36px;
-    align-self: center;
+    width: 52px;
+    height: 52px;
     padding: 0;
-    border: 1px solid transparent;
-    border-radius: 3px;
-    background: transparent;
+    border: 1px solid var(--xp-button-edge);
+    border-radius: 50%;
+    background: var(--xp-button);
+    color: #5d6b82;
+  }
+
+  :global(html.potato) .potato-switch {
     box-shadow: none !important;
-    color: #ffffff;
   }
 
-  :global(html.potato) .potato-switch:hover:not(:disabled) {
-    border-color: rgba(255, 255, 255, 0.45);
-    background: rgba(255, 255, 255, 0.14);
-  }
-
-  :global(html.potato) .potato-switch:focus-visible {
-    outline-color: #ffffff;
+  :global(html.potato) .potato-switch:active:not(:disabled) {
+    background: var(--xp-button-down);
   }
 
   :global(html.potato) .spud-icon.pop {
