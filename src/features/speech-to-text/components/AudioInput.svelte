@@ -71,13 +71,19 @@
         <div class="file-meta">
           <strong class="file-name">{file.name}</strong>
           <span class="file-size">
-            {Number.isFinite(duration) ? `${formatBytes(file.size)} · ยาว ${formatDuration(duration)}` : formatBytes(file.size)}{video ? ' · วิดีโอ (เล่นเฉพาะเสียง)' : ''}
+            {Number.isFinite(duration) ? `${formatBytes(file.size)} · ${formatDuration(duration)}` : formatBytes(file.size)}
+            {#if video}
+              <span class="audio-only-pill" title="ไฟล์วิดีโอนี้เล่นและถอดเฉพาะเสียง">
+                <Icon name="volume" size={11} />
+                <span>เฉพาะเสียง</span>
+              </span>
+            {/if}
           </span>
         </div>
       </div>
-      <button type="button" data-size="sm" disabled={stt.busy} onclick={() => input.click()}>
+      <button type="button" data-size="sm" title="เปลี่ยนไฟล์" disabled={stt.busy} onclick={() => input.click()}>
         <Icon name="refresh" size={14} />
-        <span>เปลี่ยนไฟล์</span>
+        <span>เปลี่ยน</span>
       </button>
     </div>
 
@@ -86,9 +92,7 @@
     {#if long}
       <div class="file-foot">
         <Icon name="clock" size={14} />
-        <span>
-          ไฟล์ยาว ระบบจะแบ่งถอดทีละช่วงราว 5 นาทีและทยอยแสดงผลระหว่างทาง กดหยุดได้ทุกเมื่อ เปิดแท็บนี้ไว้จนเสร็จ
-        </span>
+        <span>ไฟล์ยาว · แบ่งถอดทีละช่วง (หยุดแล้วทำต่อได้)</span>
       </div>
     {/if}
   </div>
@@ -97,6 +101,7 @@
     type="button"
     class="drop"
     class:dragging
+    title="รองรับไฟล์เสียงและวิดีโอ (วิดีโอเล่นเฉพาะเสียง)"
     disabled={stt.busy}
     onclick={() => input.click()}
     ondragover={onDragOver}
@@ -104,9 +109,9 @@
     ondrop={onDrop}
   >
     <EditorialArt variant="drop" />
-    <span class="drop-copy">
-      <span class="drop-title">ลากไฟล์เสียงหรือวิดีโอมาวางที่นี่</span>
-      <span class="drop-sub">คลิกเพื่อเลือกไฟล์จากเครื่อง · ไฟล์วิดีโอเล่นและถอดเฉพาะเสียง</span>
+    <span class="drop-title">
+      <Icon name="upload" size={16} />
+      <span>วางหรือเลือกไฟล์</span>
     </span>
     <span class="format-chips" aria-label="รองรับไฟล์เสียงและวิดีโอ">
       <span>MP3</span>
@@ -124,9 +129,7 @@
     <div class="warn-copy">
       <Icon name="alert" size={15} />
       <span>
-        <strong>{selectedModel.name}</strong> เป็นโมเดลขนาดใหญ่ จึงถอดไฟล์ยาวได้ช้า{stt.backend === 'wasm'
-          ? ' และเครื่องนี้ไม่มี WebGPU จึงอาจใช้เวลานานกว่าความยาวไฟล์'
-          : ''}
+        <strong>{selectedModel.name}</strong> อาจช้ากับไฟล์ยาว{stt.backend === 'wasm' ? ' (CPU)' : ''}
       </span>
     </div>
     <div class="warn-actions">
@@ -136,7 +139,7 @@
         disabled={stt.busy}
         onclick={() => stt.selectModel(DEFAULT_MODEL_ID)}
       >
-        สลับไป VISAI
+        VISAI
       </button>
       <button
         type="button"
@@ -144,7 +147,7 @@
         disabled={stt.busy}
         onclick={() => stt.selectModel('paxalabs/paxa-poopeyasr-50m')}
       >
-        สลับไป Paxa (57 MB)
+        Paxa (57 MB)
       </button>
     </div>
   </div>
@@ -162,17 +165,20 @@
 <div class="action-bar">
   {#if isWhisper}
     <label class="lang-field">
-      <span>ภาษาในไฟล์</span>
-      <select bind:value={language} disabled={stt.busy}>
+      <span class="lang-label">
+        <Icon name="globe" size={14} />
+        <span>ภาษา</span>
+      </span>
+      <select aria-label="ภาษาในไฟล์" bind:value={language} disabled={stt.busy}>
         {#each LANGUAGES as lang (lang.code)}
           <option value={lang.code}>{lang.label}</option>
         {/each}
       </select>
     </label>
   {:else}
-    <p class="privacy inline">
+    <p class="privacy inline" title="ไฟล์เสียงไม่ถูกส่งไปที่ไหน ทุกอย่างประมวลผลในเครื่องคุณ">
       <Icon name="lock" size={13} />
-      <span>ประมวลผลในเครื่องนี้</span>
+      <span>ในเครื่อง</span>
     </p>
   {/if}
 
@@ -185,23 +191,16 @@
   >
     {#if stt.phase === 'downloading'}
       <span class="spinner" aria-hidden="true"></span>
-      <span>{dlFinalizing ? 'กำลังเตรียมโมเดล…' : 'กำลังดาวน์โหลดโมเดล…'}</span>
+      <span>{dlFinalizing ? 'กำลังเตรียม…' : 'กำลังดาวน์โหลด…'}</span>
     {:else if processing}
       <span class="spinner" aria-hidden="true"></span>
-      <span>กำลังแปลง…</span>
+      <span>กำลังถอดเสียง…</span>
     {:else}
       <Icon name="waveform" size={17} strokeWidth={2.1} />
-      <span>แปลงเป็นข้อความ</span>
+      <span>ถอดเสียง</span>
     {/if}
   </button>
 </div>
-
-{#if isWhisper}
-  <p class="privacy">
-    <Icon name="lock" size={13} />
-    <span>ไฟล์เสียงไม่ถูกส่งไปที่ไหน ทุกอย่างประมวลผลในเครื่องคุณ</span>
-  </p>
-{/if}
 
 <style>
   .drop {
@@ -210,9 +209,9 @@
     height: auto;
     white-space: normal;
     display: grid;
-    gap: 14px;
+    gap: 10px;
     place-items: center;
-    padding: 32px 24px;
+    padding: 22px 20px;
     border: 1px dashed var(--border-strong);
     border-radius: var(--radius-md);
     background: var(--art-paper);
@@ -261,21 +260,14 @@
     transform: translateY(-3px);
   }
 
-  .drop-copy {
-    display: grid;
-    gap: 3px;
-  }
-
   .drop-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
     font-family: var(--font-display);
-    font-size: 1.06rem;
+    font-size: 1.02rem;
     font-weight: 600;
     color: var(--text);
-  }
-
-  .drop-sub {
-    font-size: 0.8rem;
-    color: var(--muted);
   }
 
   .format-chips {
@@ -379,9 +371,26 @@
   }
 
   .file-size {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
     font-size: 0.8rem;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
+  }
+
+  .audio-only-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 7px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text-2);
+    font-size: 0.72rem;
+    font-weight: 500;
   }
 
   .action-bar {
@@ -401,6 +410,12 @@
     font-size: 0.84rem;
     font-weight: 500;
     color: var(--text-2);
+  }
+
+  .lang-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
   }
 
   .lang-field select {
@@ -523,10 +538,6 @@
     font-family: inherit;
     font-size: 0.96rem;
     font-weight: 700;
-  }
-
-  :global(html.potato) .drop-sub {
-    display: none;
   }
 
   :global(html.potato) .format-chips span {

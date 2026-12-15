@@ -104,7 +104,7 @@
   }
 
   .art-drop {
-    width: min(268px, 100%);
+    width: min(208px, 100%);
     height: auto;
     transition: transform var(--duration-medium) var(--ease-standard);
   }

@@ -35,7 +35,10 @@
 
 <aside class="credits" aria-label="ขอบคุณผู้สร้างโมเดล">
   <div class="credits-head">
-    <span class="credits-label">ขอบคุณผู้สร้างโมเดลโอเพนซอร์ส</span>
+    <span class="credits-label">
+      <Icon name="heart" size={13} />
+      <span>เครดิตโมเดล</span>
+    </span>
     <a
       class="leaderboard-link"
       href={LEADERBOARD_URL}
@@ -89,6 +92,9 @@
   }
 
   .credits-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     font-weight: 500;
     color: var(--text-2);
   }

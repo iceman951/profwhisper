@@ -34,16 +34,21 @@
         เป็นข้อความ
       </h1>
 
-      <p class="subtitle">
-        ถอดเสียงภาษาไทยและอังกฤษด้วยโมเดลแบบเปิด ทำงานบนเครื่องของคุณทั้งหมด ไม่ส่งไฟล์ออกนอกเบราว์เซอร์
-      </p>
+      <p class="subtitle">โมเดลภาษาไทยแบบเปิด บนเบราว์เซอร์</p>
 
       <div class="hero-meta" aria-label="คุณสมบัติหลัก">
-        <span>ประมวลผลในเครื่อง 100%</span>
-        <span class="meta-sep" aria-hidden="true">·</span>
-        <span>WebGPU / WASM</span>
-        <span class="meta-sep" aria-hidden="true">·</span>
-        <span>ส่งออก .txt / .srt / .vtt</span>
+        <span class="meta-item">
+          <Icon name="lock" size={13} />
+          <span>ออฟไลน์</span>
+        </span>
+        <span class="meta-item">
+          <Icon name="cpu" size={13} />
+          <span>WebGPU / CPU</span>
+        </span>
+        <span class="meta-item">
+          <Icon name="download" size={13} />
+          <span>.txt · .srt · .vtt</span>
+        </span>
       </div>
     </div>
 
@@ -55,8 +60,9 @@
         levels={stt.levels}
       />
       <figcaption class="plate-caption">
-        <span>
-          {stt.mode === 'voice' ? 'รับเสียงจากไมค์ · 16 kHz' : 'ไฟล์เสียงและวิดีโอ · 16 kHz'}
+        <span class="plate-spec">
+          <Icon name="waveform" size={12} />
+          <span>16 kHz</span>
         </span>
         <span class="plate-status">
           <span
@@ -66,12 +72,12 @@
           ></span>
           <span>
             {stt.phase === 'listening'
-              ? 'กำลังรับเสียงสด'
+              ? 'กำลังฟัง'
               : stt.phase === 'transcribing'
-                ? 'กำลังถอดเสียง'
+                ? 'กำลังแปลง'
                 : stt.modelReady
-                  ? 'โมเดลพร้อมใช้'
-                  : 'ประมวลผลออฟไลน์'}
+                  ? 'พร้อมใช้'
+                  : 'ออฟไลน์'}
           </span>
         </span>
       </figcaption>
@@ -100,7 +106,7 @@
       </span>
       <span class="mode-tab-copy">
         <span class="mode-title">ไฟล์เสียง / วิดีโอ</span>
-        <span class="mode-caption">ถอดไฟล์ยาวหลายชั่วโมง · เล่นเฉพาะเสียงได้</span>
+        <span class="mode-caption">MP3 · WAV · MP4</span>
       </span>
       <span class="mode-dot" aria-hidden="true"></span>
     </button>
@@ -118,8 +124,8 @@
         <Icon name="mic" size={18} />
       </span>
       <span class="mode-tab-copy">
-        <span class="mode-title">พูดจากไมโครโฟน</span>
-        <span class="mode-caption">สตรีมสดเรียลไทม์ · เลือกไมค์และพูดต่อเนื่อง</span>
+        <span class="mode-title">พูดจากไมค์</span>
+        <span class="mode-caption">สตรีมสด · เรียลไทม์</span>
       </span>
       <span class="mode-dot" aria-hidden="true"></span>
     </button>
@@ -171,30 +177,31 @@
   .page {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
+    gap: 16px;
   }
 
   .hero {
     display: grid;
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: center;
-    gap: 36px;
-    padding: 10px 0 4px;
+    gap: 16px;
+    padding: 4px 0 2px;
   }
 
   .hero-copy {
     display: grid;
-    gap: 14px;
+    gap: 10px;
+    padding-right: 12px;
     text-align: left;
   }
 
   .hero h1 {
     margin: 0;
     font-family: var(--font-display);
-    font-size: clamp(2.1rem, 4.4vw, 3.05rem);
+    font-size: clamp(1.95rem, 3.6vw, 2.7rem);
     font-weight: 600;
-    letter-spacing: -0.025em;
-    line-height: 1.18;
+    letter-spacing: -0.03em;
+    line-height: 1.16;
     color: var(--text);
   }
 
@@ -210,7 +217,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 10px;
+    gap: 8px 16px;
     margin-top: 2px;
     padding-top: 12px;
     border-top: 1px solid var(--border);
@@ -218,16 +225,18 @@
     color: var(--muted);
   }
 
-  .meta-sep {
-    opacity: 0.45;
+  .meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
   }
 
   .hero-frame {
     margin: 0;
     display: grid;
-    gap: 10px;
-    padding: 12px 12px 11px;
-    border-radius: var(--radius-xl);
+    gap: 8px;
+    padding: 10px 10px 9px;
+    border-radius: var(--radius-lg);
     border: 1px solid var(--border);
     background: var(--surface);
     box-shadow: var(--shadow-card);
@@ -241,12 +250,14 @@
     padding: 0 4px;
     font-size: 0.75rem;
     color: var(--muted);
+    font-variant-numeric: tabular-nums;
   }
 
+  .plate-spec,
   .plate-status {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     font-family: inherit;
   }
 
@@ -277,15 +288,15 @@
   .mode-switcher {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    gap: 16px;
     width: 100%;
   }
 
   .mode-tab {
     position: relative;
     height: auto;
-    min-height: 70px;
-    padding: 12px 16px;
+    min-height: 58px;
+    padding: 10px 14px;
     border-radius: var(--radius-lg);
     border: 1px solid var(--border);
     background: var(--surface);
@@ -318,9 +329,9 @@
   }
 
   .mode-emblem {
-    width: 40px;
-    height: 40px;
-    border-radius: 11px;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
     border: 1px solid var(--border);
     background: var(--art-paper);
     color: var(--text-2);
@@ -375,12 +386,12 @@
   .workspace {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
+    gap: 16px;
     width: 100%;
   }
 
   .workspace.split {
-    grid-template-columns: minmax(0, 1.03fr) minmax(0, 0.97fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: stretch;
   }
 
@@ -389,11 +400,11 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-card);
-    padding: 24px 26px;
+    padding: 20px 22px;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
-    gap: 16px;
+    gap: 14px;
     min-width: 0;
   }
 
@@ -421,13 +432,14 @@
 
   @media (max-width: 780px) {
     .hero {
-      grid-template-columns: 1fr;
-      gap: 20px;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
       padding: 4px 0 2px;
     }
 
     .hero-copy {
       justify-items: center;
+      padding-right: 0;
       text-align: center;
     }
 
@@ -472,6 +484,7 @@
 
   :global(html.potato) .hero-copy {
     gap: 4px;
+    padding-right: 0;
     text-align: left;
     justify-items: start;
   }

@@ -48,7 +48,7 @@
       <div class="mic-status">
         <span class="live-dot" class:pulsing={listening} aria-hidden="true"></span>
         <div class="mic-status-text">
-          <strong>{listening ? 'กำลังฟัง…' : 'กำลังสรุปข้อความช่วงท้าย…'}</strong>
+          <strong>{listening ? 'กำลังฟัง' : 'กำลังสรุป…'}</strong>
           <span class="mic-active-device">{activeMicLabel}</span>
         </div>
       </div>
@@ -68,13 +68,15 @@
           <Icon name="mic" size={20} strokeWidth={1.9} />
         </span>
         <div class="mic-copy">
-          <strong class="mic-title">พร้อมรับเสียงจากไมโครโฟน</strong>
-          <span class="mic-desc">
-            {#if selectedModel.nativeStreaming}
-              สตรีมสดแท้ (~640 ms) · ข้อความขึ้นต่อเนื่องระหว่างพูด
-            {:else}
-              ถอดเสียงสดแบบแบ่งช่วงอัตโนมัติ (หยุดพูดสักครู่เพื่อยืนยันข้อความ)
-            {/if}
+          <strong class="mic-title">ไมโครโฟน</strong>
+          <span
+            class="stream-badge"
+            title={selectedModel.nativeStreaming
+              ? 'สตรีมสดแท้ ~640 ms ข้อความขึ้นต่อเนื่องระหว่างพูด'
+              : 'ถอดเสียงสดแบบแบ่งช่วงอัตโนมัติ หยุดพูดสักครู่เพื่อยืนยันข้อความ'}
+          >
+            <Icon name={selectedModel.nativeStreaming ? 'bolt' : 'waveform'} size={12} />
+            <span>{selectedModel.nativeStreaming ? 'สตรีมสด ~640 ms' : 'แบ่งช่วงอัตโนมัติ'}</span>
           </span>
         </div>
       </div>
@@ -83,11 +85,14 @@
 
     {#if stt.micSupported}
       <div class="mic-device-row">
-        <label class="mic-device-label" for="mic-device-select">อุปกรณ์ไมค์</label>
+        <label class="mic-device-label" for="mic-device-select" title="อุปกรณ์ไมค์">
+          <Icon name="mic" size={14} />
+        </label>
         <div class="mic-device-controls">
           <select
             id="mic-device-select"
             class="mic-select"
+            aria-label="อุปกรณ์ไมค์"
             value={stt.micDeviceId}
             disabled={stt.busy || stt.micLoadingDevices}
             onchange={(e) => stt.selectMicDevice(e.currentTarget.value)}
@@ -108,7 +113,7 @@
               disabled={stt.busy || stt.micLoadingDevices}
               onclick={() => stt.unlockMicrophones()}
             >
-              <span>{stt.micLoadingDevices ? 'กำลังโหลด…' : 'โหลดรายชื่อไมค์'}</span>
+              <span>{stt.micLoadingDevices ? 'กำลังโหลด…' : 'อนุญาตไมค์'}</span>
             </button>
           {:else}
             <button
@@ -134,7 +139,7 @@
     <div class="warn-copy">
       <Icon name="alert" size={15} />
       <span>
-        <strong>{selectedModel.name}</strong> เป็นโมเดลขนาดใหญ่ (~600M) และเครื่องนี้ไม่มี WebGPU จึงอาจถอดเสียงสดบน CPU ไม่ทันเวลาจริง
+        ไม่มี WebGPU · <strong>{selectedModel.name}</strong> อาจช้าบน CPU
       </span>
     </div>
     <div class="warn-actions">
@@ -144,7 +149,7 @@
         disabled={stt.busy}
         onclick={() => stt.selectModel('paxalabs/paxa-poopeyasr-50m')}
       >
-        สลับไป Paxa (57 MB)
+        Paxa (57 MB)
       </button>
       <button
         type="button"
@@ -152,16 +157,14 @@
         disabled={stt.busy}
         onclick={() => stt.selectModel(`${HF_OWNER}/visai-openspeech-ctc-web`)}
       >
-        สลับไป VISAI (170 MB)
+        VISAI (170 MB)
       </button>
     </div>
   </div>
 {:else if gpuInfoForCtc}
-  <div class="notice info" role="status">
+  <div class="notice info" role="status" title="ONNX Runtime WebGPU ยังไม่รองรับโอเปอเรชันบางตัวของโมเดลนี้ จึงรันบน CPU แทน">
     <Icon name="cpu" size={15} />
-    <span>
-      <strong>{selectedModel.name}</strong> จะรันบน CPU (WASM) แม้เครื่องมี WebGPU เนื่องจาก ONNX Runtime WebGPU ยังไม่รองรับโอเปอเรชันบางตัวของโมเดลนี้
-    </span>
+    <span><strong>{selectedModel.name}</strong> รันบน CPU (WASM)</span>
   </div>
 {/if}
 
@@ -172,25 +175,25 @@
 <ModelPicker {stt} />
 
 <div class="action-bar">
-  <p class="privacy inline">
+  <p class="privacy inline" title="เสียงจากไมค์ประมวลผลในเครื่องนี้ทั้งหมด">
     <Icon name="lock" size={13} />
-    <span>เสียงจากไมค์ประมวลผลในเครื่องนี้ทั้งหมด</span>
+    <span>ในเครื่อง</span>
   </p>
 
   {#if downloading}
     <button type="button" data-variant="primary" data-size="lg" disabled>
       <span class="spinner" aria-hidden="true"></span>
-      <span>{dlFinalizing ? 'กำลังเตรียมโมเดล…' : 'กำลังดาวน์โหลดโมเดล…'}</span>
+      <span>{dlFinalizing ? 'กำลังเตรียม…' : 'กำลังดาวน์โหลด…'}</span>
     </button>
   {:else if finalizing}
     <button type="button" data-variant="primary" data-size="lg" disabled>
       <span class="spinner" aria-hidden="true"></span>
-      <span>กำลังสรุปข้อความ…</span>
+      <span>กำลังสรุป…</span>
     </button>
   {:else if listening}
     <button type="button" data-variant="primary" data-size="lg" onclick={() => stt.stopListening()}>
       <Icon name="stop" size={16} />
-      <span>หยุดพูด</span>
+      <span>หยุด</span>
     </button>
   {:else if !selectedCached}
     <button
@@ -201,7 +204,7 @@
       onclick={() => stt.downloadModel(selectedModel.id)}
     >
       <Icon name="download" size={16} />
-      <span>ดาวน์โหลดโมเดล</span>
+      <span>ดาวน์โหลด</span>
     </button>
   {:else if !stt.modelReady}
     <button type="button" data-variant="primary" data-size="lg" disabled>
@@ -271,20 +274,28 @@
 
   .mic-copy {
     display: grid;
-    gap: 2px;
+    gap: 5px;
+    justify-items: start;
     min-width: 0;
   }
 
   .mic-title {
-    font-size: 0.925rem;
+    font-size: 0.94rem;
     font-weight: 600;
     color: var(--text);
   }
 
-  .mic-desc {
-    font-size: 0.81rem;
-    color: var(--muted);
-    line-height: 1.45;
+  .stream-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 9px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--text-2);
   }
 
   .mic-active-head {
@@ -330,10 +341,9 @@
   }
 
   .mic-device-label {
-    font-size: 0.82rem;
-    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
     color: var(--text-2);
-    white-space: nowrap;
   }
 
   .mic-device-controls {

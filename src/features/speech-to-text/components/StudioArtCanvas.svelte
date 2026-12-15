@@ -23,7 +23,7 @@
     phase: number
   }
 
-  const ROWS = 26
+  const ROWS = 22
   const SAMPLES = 96
 
   // Deterministic organic vocal-ridge clusters per contour row (no random flicker across frames).
@@ -143,12 +143,12 @@
 
       const t = reduce.matches ? 0.6 : now / 1000
       const padX = Math.max(18, w * 0.06)
-      const topY = h * 0.17
-      const botY = h * 0.87
+      const topY = h * 0.2
+      const botY = h * 0.86
       const drawW = w - padX * 2
       const rowStep = (botY - topY) / (ROWS - 1)
-      const maxLift = Math.min(34, h * 0.14)
-      const focalRows = new Set([16, 17, 18])
+      const maxLift = Math.min(28, h * 0.18)
+      const focalRows = new Set([13, 14, 15])
 
       const ys = new Float32Array(SAMPLES + 1)
 
@@ -277,8 +277,8 @@
   .print-canvas {
     position: relative;
     width: 100%;
-    aspect-ratio: 16 / 11;
-    border-radius: var(--radius-md);
+    aspect-ratio: 2 / 1;
+    border-radius: var(--radius-sm);
     overflow: hidden;
     background: var(--art-paper);
     border: 1px solid var(--art-line);

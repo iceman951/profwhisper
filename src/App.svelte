@@ -58,19 +58,14 @@
 
   <footer>
     <div class="footer-inner">
-      <span>ProfWhisper · Local Thai ASR Studio</span>
-      <span class="footer-sep" aria-hidden="true">·</span>
-      <span>ประมวลผลในเบราว์เซอร์ทั้งหมด</span>
-      <span class="footer-sep" aria-hidden="true">·</span>
-      <span>
-        โอเพนซอร์สบน
-        <a href={REPO_URL} target="_blank" rel="noopener noreferrer">GitHub</a>
+      <span class="footer-item">
+        <Icon name="lock" size={12} />
+        <span>ออฟไลน์ 100%</span>
       </span>
       <span class="footer-sep" aria-hidden="true">·</span>
-      <span>
-        Powered by
-        <a href="https://huggingface.co/docs/transformers.js" target="_blank" rel="noopener noreferrer">transformers.js</a>
-      </span>
+      <a href={REPO_URL} target="_blank" rel="noopener noreferrer">GitHub</a>
+      <span class="footer-sep" aria-hidden="true">·</span>
+      <a href="https://huggingface.co/docs/transformers.js" target="_blank" rel="noopener noreferrer">transformers.js</a>
     </div>
   </footer>
 </div>
@@ -185,7 +180,7 @@
     width: 100%;
     max-width: 980px;
     margin: 0 auto;
-    padding: 28px 24px 68px;
+    padding: 20px 24px 56px;
   }
 
   footer {
@@ -209,6 +204,12 @@
 
   .footer-sep {
     opacity: 0.5;
+  }
+
+  .footer-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
   }
 
   footer a {

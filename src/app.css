@@ -23,8 +23,9 @@
   --accent-soft: #efede6;
   --on-accent: #faf9f5;
 
-  /* Editorial illustration & print plate palette */
-  --font-display: 'Noto Serif Thai', 'IBM Plex Sans Thai', Georgia, serif;
+  /* Editorial typography & illustration palette */
+  --font-sans: 'Anuphan', 'Noto Sans Thai', 'Sukhumvit Set', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: var(--font-sans);
   --art-paper: #faf8f2;
   --art-paper-2: #efece3;
   --art-ink: #1b1a17;
@@ -96,8 +97,7 @@
   --ease-standard: cubic-bezier(0.24, 1, 0.4, 1);
 
   color-scheme: light dark;
-  font-family: 'IBM Plex Sans Thai', 'Noto Sans Thai', 'Sukhumvit Set', -apple-system, BlinkMacSystemFont, 'Segoe UI',
-    sans-serif;
+  font-family: var(--font-sans);
   font-size: var(--font-size-base);
   line-height: 1.5;
   color: var(--text);

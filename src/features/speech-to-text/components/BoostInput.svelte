@@ -32,7 +32,10 @@
 
 <div class="boost-wrap">
   <div class="boost-head">
-    <label class="boost-label" for="boost-terms-input">ชื่อและคำเฉพาะที่ต้องการให้จำได้แม่นขึ้น</label>
+    <label class="boost-label" for="boost-terms-input" title="ชื่อและคำเฉพาะที่ต้องการให้จำได้แม่นขึ้น">
+      <Icon name="tag" size={13} />
+      <span>คำเฉพาะ</span>
+    </label>
     {#if boostTerms.length > 0}
       <span class="boost-meta">
         <span class="boost-count">{boostTerms.length} คำ</span>
@@ -52,14 +55,13 @@
     id="boost-terms-input"
     type="text"
     bind:value={raw}
-    placeholder="ไม่บังคับ คั่นแต่ละคำด้วยจุลภาค"
+    placeholder="คำเฉพาะ คั่นด้วย ,"
     {disabled}
     autocomplete="off"
     spellcheck="false"
   />
 
   <div class="preset-row" role="group" aria-label="ชุดคำเฉพาะสำเร็จรูป">
-    <span class="preset-label">ชุดคำสำเร็จรูป:</span>
     {#each BOOST_PRESETS as preset (preset.id)}
       {@const active = isPresetActive(preset)}
       <button
@@ -97,6 +99,9 @@
   }
 
   .boost-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     font-size: 0.84rem;
     font-weight: 500;
     color: var(--text-2);
@@ -137,12 +142,6 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 6px;
-  }
-
-  .preset-label {
-    font-size: 0.78rem;
-    color: var(--muted);
-    margin-right: 2px;
   }
 
   .preset-chip {

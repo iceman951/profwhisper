@@ -10,7 +10,7 @@
   let blurRaf = 0
 
   /** Matches index.html's font link: what the normal look needs before it's shown. */
-  const WEB_FONT = ['400', '500', '600', '700'].map((w) => `${w} 1em "IBM Plex Sans Thai"`)
+  const WEB_FONT = ['400', '500', '600', '700'].map((w) => `${w} 1em "Anuphan"`)
 
   function clearBlurClasses() {
     if (blurRaf) {

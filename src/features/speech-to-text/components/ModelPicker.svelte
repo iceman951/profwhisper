@@ -104,10 +104,13 @@
 
 <div class="picker">
   <div class="picker-head">
-    <span class="field-label">โมเดลถอดเสียง</span>
+    <span class="field-label">
+      <Icon name="cpu" size={14} />
+      <span>โมเดล</span>
+    </span>
     {#if cachedModels.length > 0}
-      <span class="cache-summary">
-        โหลดไว้แล้ว {cachedModels.length}/{stt.models.length} · {cachedTotalMB.toLocaleString()} MB
+      <span class="cache-summary" title="โหลดไว้แล้วในเครื่อง">
+        {cachedModels.length}/{stt.models.length} · {cachedTotalMB.toLocaleString()} MB
       </span>
     {/if}
   </div>
@@ -139,15 +142,11 @@
           </div>
           <span class="bar-meta">
             {#if downloading}
-              {dlFinalizing
-                ? 'กำลังเตรียมโมเดล'
-                : selectedCached
-                  ? 'กำลังโหลดเข้าหน่วยความจำ'
-                  : 'กำลังดาวน์โหลด'}
+              {dlFinalizing ? 'กำลังเตรียม' : selectedCached ? 'กำลังโหลด' : 'กำลังดาวน์โหลด'}
             {:else if selectedReady}
-              พร้อมใช้งาน{stt.activeDevice ? ` · ${stt.activeDevice === 'webgpu' ? 'WebGPU' : 'CPU'}` : ''}
+              {stt.activeDevice === 'webgpu' ? 'WebGPU' : 'CPU'}
             {:else if selectedCached}
-              โหลดไว้แล้วในเครื่อง
+              โหลดแล้ว
             {:else}
               ยังไม่โหลด
             {/if}
@@ -172,11 +171,12 @@
         <button
           type="button"
           class="bar-btn trigger"
+          aria-label="เปลี่ยนโมเดล"
           aria-haspopup="dialog"
           aria-expanded={open}
           onclick={openModal}
         >
-          <span>เปลี่ยนโมเดล</span>
+          <span>เปลี่ยน</span>
           <Icon name="chevron-down" size={15} />
         </button>
       </div>
@@ -212,9 +212,9 @@
   {#if potato.on}
     <p class="potato-note">
       {#if stt.mode === 'voice'}
-        โหมด potato เปิดอยู่ · ใช้เฉพาะ Paxa PoopeyASR (57 MB) ซึ่งเป็นโมเดลเดียวที่สตรีมเสียงสดบน CPU ได้ทันเวลาจริง
+        โหมด potato · Paxa (57 MB) สำหรับ CPU
       {:else}
-        โหมด potato เปิดอยู่ · แสดงเฉพาะ {stt.models.length} โมเดลเล็ก (ไม่เกิน {POTATO_MAX_MB} MB) ที่ถอดบน CPU ได้ดี
+        โหมด potato · เฉพาะโมเดลเบา (≤ {POTATO_MAX_MB} MB)
       {/if}
     </p>
   {/if}
@@ -236,7 +236,7 @@
       <div class="dialog-title-group">
         <h2>เลือกโมเดลถอดเสียง</h2>
         <p class="dialog-sub">
-          ทำงานบนเบราว์เซอร์ทั้งหมด ({backend === 'webgpu' ? 'WebGPU' : 'CPU / WASM'}) · โหลดแล้ว {cachedModels.length}/{stt.models.length} โมเดล
+          {backend === 'webgpu' ? 'WebGPU' : 'CPU / WASM'} · {cachedModels.length}/{stt.models.length} โมเดล
           <span aria-hidden="true">·</span>
           <a class="leaderboard-inline" href={LEADERBOARD_URL} target="_blank" rel="noopener noreferrer">
             <span>Thai ASR Leaderboard</span>
@@ -439,6 +439,9 @@
   }
 
   .field-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     font-size: var(--font-size-body);
     font-weight: 600;
     color: var(--text);

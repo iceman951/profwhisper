@@ -65,10 +65,10 @@
     <div class="progress-head">
       <span class="progress-label">
         {#if stt.phase === 'decoding'}
-          {stt.sectioned ? 'กำลังเปิดไฟล์ยาว (ครั้งแรกต้องโหลดตัวอ่านไฟล์ราว 32 MB)…' : 'กำลังอ่านไฟล์เสียง…'}
+          {stt.sectioned ? 'กำลังเปิดไฟล์…' : 'กำลังอ่านไฟล์…'}
         {:else}
-          {`กำลังแปลงเสียง · ความยาว ${formatDuration(stt.duration)}`}
-          {#if stt.etaSeconds !== null}{`· เหลืออีกราว ${formatEta(stt.etaSeconds)}`}{/if}
+          {formatDuration(stt.duration)}
+          {#if stt.etaSeconds !== null}{` · ~${formatEta(stt.etaSeconds)}`}{/if}
         {/if}
       </span>
       {#if stt.phase === 'transcribing'}
@@ -84,9 +84,9 @@
           {/if}
         </span>
         {#if stt.canStop}
-          <button type="button" data-size="sm" disabled={stt.stopping} onclick={() => stt.stop()}>
+          <button type="button" data-size="sm" title="หยุดและเก็บส่วนที่ถอดแล้ว" disabled={stt.stopping} onclick={() => stt.stop()}>
             <Icon name="stop" size={13} />
-            <span>{stt.stopping ? 'กำลังหยุด…' : 'หยุดและเก็บส่วนที่ถอดแล้ว'}</span>
+            <span>{stt.stopping ? 'กำลังหยุด…' : 'หยุด'}</span>
           </button>
         {/if}
       </div>
@@ -114,30 +114,34 @@
         {/if}
       </p>
     {:else}
-      <p class="live-placeholder">
-        {stt.selectedModel.nativeStreaming
-          ? 'เริ่มพูดได้เลย ข้อความจะปรากฏที่นี่แบบเรียลไทม์…'
-          : 'เริ่มพูดได้เลย ข้อความร่างจะทยอยขึ้นระหว่างพูด และยืนยันเมื่อเว้นจังหวะ…'}
+      <p
+        class="live-placeholder"
+        title={stt.selectedModel.nativeStreaming
+          ? 'พูดได้เลย ข้อความจะขึ้นต่อเนื่อง'
+          : 'พูดได้เลย ข้อความจะทยอยขึ้นและยืนยันเมื่อเว้นจังหวะ'}
+      >
+        <Icon name={stt.selectedModel.nativeStreaming ? 'mic' : 'waveform'} size={15} />
+        <span>พูดได้เลย…</span>
       </p>
     {/if}
   </div>
 {:else if showFinished}
   <div class="metrics" aria-label="สรุปผลการแปลง">
     {#if stt.resultMode !== 'voice' && stt.stopped}
-      <span class="pill">
+      <span class="pill" title="หยุดก่อนจบ">
         <Icon name="stop" size={13} />
-        <span>{`หยุดก่อนจบ · ถอดได้ ${formatDuration(stt.doneSeconds)} จาก ${formatDuration(stt.duration)}`}</span>
+        <span>{`${formatDuration(stt.doneSeconds)} / ${formatDuration(stt.duration)}`}</span>
       </span>
     {/if}
     {#if stt.resultMode !== 'voice'}
-      <span class="pill">
+      <span class="pill" title="เวลาที่ใช้">
         <Icon name="clock" size={13} />
-        <span>{stt.stopped ? 'ใช้เวลา' : 'เสร็จใน'} {formatDuration(stt.elapsedMs / 1000)}</span>
+        <span>{formatDuration(stt.elapsedMs / 1000)}</span>
       </span>
     {/if}
-    <span class="pill">
+    <span class="pill" title="ความยาวเสียง">
       <Icon name="waveform" size={13} />
-      <span>เสียงยาว {formatDuration(stt.duration)}</span>
+      <span>{formatDuration(stt.duration)}</span>
     </span>
     {#if stt.resultMode === 'voice' && deviceLabel}
       <span class="pill" data-variant="neutral">
@@ -145,9 +149,9 @@
       </span>
     {/if}
     {#if speed >= 1}
-      <span class="pill">
+      <span class="pill" title="ความเร็วเทียบเวลาจริง">
         <span class="dot" aria-hidden="true"></span>
-        <span>เร็วกว่าเวลาจริง {speed.toFixed(1)}x</span>
+        <span>{speed.toFixed(1)}x</span>
       </span>
     {/if}
   </div>
@@ -169,22 +173,23 @@
   {/if}
 
   <div class="toolbar">
-    <label class="switch">
+    <label class="switch" title="แสดงเวลากำกับแต่ละประโยค">
       <input type="checkbox" role="switch" bind:checked={showTimestamps} />
       <span class="slider" aria-hidden="true"></span>
-      <span>แสดงเวลา</span>
+      <Icon name="clock" size={13} />
+      <span>เวลา</span>
     </label>
 
     <div class="toolbar-actions">
       {#if stt.resultMode === 'voice'}
-        <button type="button" data-size="sm" disabled={stt.busy} onclick={() => stt.clearResult()}>
+        <button type="button" data-size="sm" title="ล้างข้อความ" disabled={stt.busy} onclick={() => stt.clearResult()}>
           <Icon name="trash" size={14} />
-          <span>ล้างข้อความ</span>
+          <span>ล้าง</span>
         </button>
       {/if}
-      <button type="button" data-size="sm" data-variant={copied ? 'success' : undefined} onclick={copy}>
+      <button type="button" data-size="sm" title="คัดลอกข้อความ" data-variant={copied ? 'success' : undefined} onclick={copy}>
         <Icon name={copied ? 'check' : 'copy'} size={15} />
-        <span>{copied ? 'คัดลอกแล้ว' : 'คัดลอกข้อความ'}</span>
+        <span>{copied ? 'คัดลอกแล้ว' : 'คัดลอก'}</span>
       </button>
     </div>
   </div>
@@ -208,21 +213,24 @@
     <button
       type="button"
       data-variant="primary"
+      title="ดาวน์โหลดข้อความ .txt"
       onclick={() => downloadText(`${name}.txt`, toTxt(stt.segments, stt.text))}
     >
       <Icon name="download" size={15} />
-      <span>ดาวน์โหลด .txt</span>
+      <span>.txt</span>
     </button>
     <button
       type="button"
+      title="ดาวน์โหลดซับไตเติล .srt"
       disabled={stt.segments.length === 0}
       onclick={() => downloadText(`${name}.srt`, toSrt(stt.segments, stt.duration), 'application/x-subrip')}
     >
       <Icon name="download" size={15} />
-      <span>ซับไตเติล .srt</span>
+      <span>.srt</span>
     </button>
     <button
       type="button"
+      title="ดาวน์โหลดซับไตเติล .vtt"
       disabled={stt.segments.length === 0}
       onclick={() => downloadText(`${name}.vtt`, toVtt(stt.segments, stt.duration), 'text/vtt')}
     >
@@ -443,6 +451,9 @@
 
   .live-placeholder {
     margin: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
     color: var(--muted);
     font-size: 0.9rem;
   }

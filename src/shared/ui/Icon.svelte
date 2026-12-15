@@ -21,6 +21,8 @@
     | 'volume-off'
     | 'mic'
     | 'chevron-down'
+    | 'tag'
+    | 'globe'
     | 'trash'
     | 'uninstall'
     | 'github'
@@ -110,6 +112,12 @@
     <path d="M4 13a8 8 0 0 0 14.5 3.2M20 20v-4.5h-4.5" />
   {:else if name === 'chevron-down'}
     <path d="m6 9 6 6 6-6" />
+  {:else if name === 'tag'}
+    <path d="M12.6 3H5a2 2 0 0 0-2 2v7.6a2 2 0 0 0 .6 1.4l6.4 6.4a2 2 0 0 0 2.8 0l7.6-7.6a2 2 0 0 0 0-2.8L14 3.6a2 2 0 0 0-1.4-.6Z" />
+    <circle cx="7.5" cy="7.5" r="1.2" fill="currentColor" stroke="none" />
+  {:else if name === 'globe'}
+    <circle cx="12" cy="12" r="9.5" />
+    <path d="M2.5 12h19M12 2.5a14.5 14.5 0 0 1 0 19M12 2.5a14.5 14.5 0 0 0 0 19" />
   {:else if name === 'trash'}
     <path d="M3 6h18m-2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
     <path d="M10 11v6m4-6v6" />
