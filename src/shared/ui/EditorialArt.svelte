@@ -55,44 +55,43 @@
     <circle cx="149" cy="85" r="1.2" fill="var(--art-ink-soft)" />
   </svg>
 {:else}
-  <!-- Mathematically plotted Cardioid Polar Pattern: r(θ) = 24 * (1 + cos θ) centered at (78, 66) -->
+  <!-- Minimalist Braun-inspired studio condenser desktop microphone with acoustic arcs -->
   <svg
     class="art art-voice {className}"
-    viewBox="-8 0 172 132"
+    viewBox="0 0 132 112"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
     aria-hidden="true"
   >
-    <!-- Concentric acoustic dB rings -->
-    <circle cx="78" cy="66" r="48" stroke="var(--art-line)" stroke-width="1" />
-    <circle cx="78" cy="66" r="36" stroke="var(--art-line)" stroke-width="0.9" stroke-dasharray="2 3" />
-    <circle cx="78" cy="66" r="24" stroke="var(--art-line)" stroke-width="0.9" />
-    <circle cx="78" cy="66" r="12" stroke="var(--art-line)" stroke-width="0.9" stroke-dasharray="2 3" />
+    <!-- Symmetrical acoustic reception arcs -->
+    <path d="M24 13 A23 23 0 0 0 24 45" stroke="var(--art-line)" stroke-width="1.35" stroke-linecap="round" />
+    <path d="M34 19 A14 14 0 0 0 34 39" stroke="var(--art-warm)" stroke-width="1.5" stroke-linecap="round" opacity="0.88" />
+    <path d="M98 19 A14 14 0 0 1 98 39" stroke="var(--art-warm)" stroke-width="1.5" stroke-linecap="round" opacity="0.88" />
+    <path d="M108 13 A23 23 0 0 1 108 45" stroke="var(--art-line)" stroke-width="1.35" stroke-linecap="round" />
 
-    <!-- Radial angular axes (0°, 45°, 90°, 135°, 180°, ...) -->
-    <line x1="78" y1="18" x2="78" y2="114" stroke="var(--art-line)" stroke-width="0.9" />
-    <line x1="30" y1="66" x2="126" y2="66" stroke="var(--art-line)" stroke-width="0.9" />
-    <line x1="44.1" y1="32.1" x2="111.9" y2="99.9" stroke="var(--art-line)" stroke-width="0.8" opacity="0.65" />
-    <line x1="111.9" y1="32.1" x2="44.1" y2="99.9" stroke="var(--art-line)" stroke-width="0.8" opacity="0.65" />
+    <!-- Studio condenser capsule -->
+    <rect x="50" y="14" width="32" height="52" rx="16" fill="var(--surface)" />
+    <path d="M50 39 V30 A16 16 0 0 1 82 30 V39 Z" fill="var(--surface-2)" />
+    <line x1="57" y1="22" x2="75" y2="22" stroke="var(--art-ink)" stroke-width="1.3" stroke-linecap="round" />
+    <line x1="54.5" y1="27.5" x2="77.5" y2="27.5" stroke="var(--art-ink)" stroke-width="1.3" stroke-linecap="round" />
+    <line x1="54.5" y1="33" x2="77.5" y2="33" stroke="var(--art-ink)" stroke-width="1.3" stroke-linecap="round" />
+    <line x1="50" y1="39" x2="82" y2="39" stroke="var(--art-ink)" stroke-width="1.4" />
+    <circle cx="66" cy="51" r="2.8" fill="var(--art-warm)" />
+    <line x1="62" y1="58" x2="70" y2="58" stroke="var(--art-line)" stroke-width="1.3" stroke-linecap="round" />
+    <rect x="50" y="14" width="32" height="52" rx="16" stroke="var(--art-ink)" stroke-width="1.6" />
 
-    <!-- Exact Cardioid sensitivity curve -->
-    <path
-      d="M78 18 L90.2 20.4 L100.4 27.2 L107 37 L109.2 48 L107.2 58.2 L102 66 L95.2 70.6 L88.4 72 L83 71 L79.6 68.8 L78.2 66.8 L78 66 L77.8 66.8 L76.4 68.8 L73 71 L67.6 72 L60.8 70.6 L54 66 L48.8 58.2 L46.8 48 L49 37 L55.6 27.2 L65.8 20.4 Z"
-      fill="var(--art-warm-soft)"
-      stroke="var(--art-warm)"
-      stroke-width="1.65"
-      stroke-linejoin="round"
-    />
+    <!-- Suspension yoke & thumbscrew pivots -->
+    <line x1="42" y1="45" x2="50" y2="45" stroke="var(--art-ink)" stroke-width="1.5" />
+    <line x1="82" y1="45" x2="90" y2="45" stroke="var(--art-ink)" stroke-width="1.5" />
+    <path d="M42 45 V50 A24 24 0 0 0 90 50 V45" stroke="var(--art-ink)" stroke-width="1.6" stroke-linecap="round" />
+    <circle cx="42" cy="45" r="3.2" fill="var(--surface)" stroke="var(--art-ink)" stroke-width="1.4" />
+    <circle cx="90" cy="45" r="3.2" fill="var(--surface)" stroke="var(--art-ink)" stroke-width="1.4" />
 
-    <!-- Capsule origin & on-axis 0° marker -->
-    <circle cx="78" cy="66" r="2.4" fill="var(--art-ink)" />
-    <circle cx="78" cy="18" r="2.5" fill="var(--dot-green)" />
-
-    <!-- Polar angle markings -->
-    <text x="78" y="11" text-anchor="middle" fill="var(--art-ink-soft)" font-size="8" font-family="ui-monospace, monospace">0°</text>
-    <text x="136" y="68.5" text-anchor="start" fill="var(--art-ink-soft)" font-size="8" font-family="ui-monospace, monospace">90°</text>
-    <text x="78" y="126" text-anchor="middle" fill="var(--art-ink-soft)" font-size="8" font-family="ui-monospace, monospace">180°</text>
-    <text x="20" y="68.5" text-anchor="end" fill="var(--art-ink-soft)" font-size="8" font-family="ui-monospace, monospace">270°</text>
+    <!-- Stand stem & architectural desk base -->
+    <line x1="66" y1="74" x2="66" y2="91.5" stroke="var(--art-ink)" stroke-width="1.8" />
+    <rect x="61.5" y="72.5" width="9" height="4.5" rx="1.5" fill="var(--surface)" stroke="var(--art-ink)" stroke-width="1.3" />
+    <path d="M40 96 C40 93.2, 42.2 91.5, 45 91.5 H87 C89.8 91.5, 92 93.2, 92 96 V98.5 H40 Z" fill="var(--surface-2)" stroke="var(--art-ink)" stroke-width="1.5" stroke-linejoin="round" />
+    <line x1="32" y1="98.5" x2="100" y2="98.5" stroke="var(--art-line)" stroke-width="1" stroke-linecap="round" />
   </svg>
 {/if}
 
@@ -104,13 +103,13 @@
   }
 
   .art-drop {
-    width: min(208px, 100%);
+    width: min(176px, 100%);
     height: auto;
     transition: transform var(--duration-medium) var(--ease-standard);
   }
 
   .art-voice {
-    width: 120px;
+    width: 96px;
     height: auto;
     flex-shrink: 0;
   }

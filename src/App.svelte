@@ -81,7 +81,7 @@
     position: sticky;
     top: 0;
     z-index: 20;
-    height: 68px;
+    height: 60px;
     background: color-mix(in srgb, var(--bg) 86%, transparent);
     border-bottom: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
     /* Only the plain property: the build adds the -webkit- copy (writing both made it drop this one). */
@@ -90,10 +90,10 @@
 
   .topbar-inner {
     width: 100%;
-    max-width: 980px;
+    max-width: 820px;
     height: 100%;
     margin: 0 auto;
-    padding: 0 24px;
+    padding: 0 20px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -178,9 +178,9 @@
   main {
     flex: 1;
     width: 100%;
-    max-width: 980px;
+    max-width: 820px;
     margin: 0 auto;
-    padding: 20px 24px 56px;
+    padding: 20px 20px 56px;
   }
 
   footer {
@@ -189,9 +189,9 @@
   }
 
   .footer-inner {
-    max-width: 980px;
+    max-width: 820px;
     margin: 0 auto;
-    padding: 20px 24px;
+    padding: 18px 20px;
     display: flex;
     align-items: center;
     justify-content: center;

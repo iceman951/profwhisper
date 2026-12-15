@@ -74,7 +74,7 @@
 
 <style>
   .credits {
-    margin-top: 8px;
+    margin-top: 4px;
     padding: 14px 0 0;
     border-top: 1px solid var(--border);
     display: grid;
@@ -122,7 +122,7 @@
 
   .credit-row {
     display: grid;
-    grid-template-columns: minmax(180px, 220px) 1fr auto;
+    grid-template-columns: minmax(150px, 188px) 1fr auto;
     align-items: baseline;
     gap: 4px 16px;
     padding: 6px 0;

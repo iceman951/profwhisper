@@ -8,9 +8,10 @@
 
   interface Props {
     stt: SpeechToText
+    compact?: boolean
   }
 
-  let { stt }: Props = $props()
+  let { stt, compact = false }: Props = $props()
   let open = $state(false)
   let filter = $state<'all' | 'cached'>('all')
   let confirmDeleteId = $state<string | null>(null)
@@ -102,6 +103,44 @@
   }
 </script>
 
+{#if compact}
+  <div class="rail-picker">
+    <button
+      type="button"
+      class="rail-model-btn"
+      class:ready={selectedReady}
+      aria-label="เปลี่ยนโมเดล"
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      title="{selectedModel.name} · ~{selectedModel.sizeMB[backend]} MB · ผิด {selectedModel.cer.toFixed(1)}%"
+      onclick={openModal}
+    >
+      <span
+        class="status-dot"
+        class:ready={selectedReady}
+        class:cached={selectedCached && !selectedReady && !downloading}
+        class:loading={downloading}
+        aria-hidden="true"
+      ></span>
+      <span class="rail-model-name">{selectedModel.name}</span>
+      <span class="rail-model-meta">~{selectedModel.sizeMB[backend]} MB</span>
+      <Icon name="chevron-down" size={14} />
+    </button>
+
+    {#if !selectedCached && !downloading && stt.mode === 'file'}
+      <button
+        type="button"
+        class="rail-dl-btn"
+        disabled={stt.busy}
+        title="ดาวน์โหลดโมเดล {selectedModel.name} เก็บไว้ในเครื่อง"
+        aria-label="ดาวน์โหลดโมเดล"
+        onclick={() => stt.downloadModel(selectedModel.id)}
+      >
+        <Icon name="download" size={14} />
+      </button>
+    {/if}
+  </div>
+{:else}
 <div class="picker">
   <div class="picker-head">
     <span class="field-label">
@@ -219,6 +258,7 @@
     </p>
   {/if}
 </div>
+{/if}
 
 <!-- Elevated modal / bottom sheet for choosing, downloading, and deleting models -->
 <dialog
@@ -428,6 +468,65 @@
     grid-template-columns: minmax(0, 1fr);
     min-width: 0;
     gap: 8px;
+  }
+
+  .rail-picker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .rail-model-btn {
+    height: 38px;
+    padding: 0 12px 0 13px;
+    gap: 8px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    min-width: 0;
+    max-width: 100%;
+    box-shadow: var(--shadow-xs);
+  }
+
+  .rail-model-btn:hover:not(:disabled) {
+    border-color: var(--text);
+    background: var(--surface);
+  }
+
+  .rail-model-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 220px;
+  }
+
+  .rail-model-meta {
+    font-size: 0.74rem;
+    font-weight: 500;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+  }
+
+  .rail-dl-btn {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+    flex-shrink: 0;
+  }
+
+  .rail-dl-btn:hover:not(:disabled) {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
   }
 
   .picker-head {
@@ -1020,6 +1119,16 @@
     color: var(--text);
   }
 
+  @media (max-width: 640px) {
+    .rail-model-meta {
+      display: none;
+    }
+
+    .rail-model-name {
+      max-width: 180px;
+    }
+  }
+
   @media (max-width: 600px) {
     .bar-main {
       flex-direction: column;
@@ -1067,6 +1176,33 @@
     background: #ffffff;
     border: 1px solid var(--xp-field);
     border-radius: 0;
+  }
+
+  :global(html.potato) .rail-model-btn,
+  :global(html.potato) .rail-model-btn:hover:not(:disabled),
+  :global(html.potato) .rail-dl-btn,
+  :global(html.potato) .rail-dl-btn:hover:not(:disabled) {
+    height: 28px;
+    border: 1px solid var(--xp-button-edge);
+    border-radius: 3px;
+    background: var(--xp-button);
+    color: #000000;
+    font-weight: 400;
+  }
+
+  :global(html.potato) .rail-dl-btn {
+    width: 28px;
+  }
+
+  :global(html.potato) .rail-model-btn:hover:not(:disabled),
+  :global(html.potato) .rail-dl-btn:hover:not(:disabled) {
+    box-shadow: var(--xp-hover) !important;
+  }
+
+  :global(html.potato) .rail-dl-btn:disabled {
+    border-color: var(--xp-button-off-edge);
+    background: var(--xp-button-off);
+    color: var(--text-disabled);
   }
 
   :global(html.potato) .bar-btn,

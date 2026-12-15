@@ -309,7 +309,7 @@
     grid-template-areas: 'play cur seek dur rate mute';
     align-items: center;
     gap: 8px 10px;
-    padding: 10px 16px;
+    padding: 10px 20px;
     border-top: 1px solid var(--border);
     background: var(--surface);
   }

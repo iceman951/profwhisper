@@ -12,9 +12,10 @@
     active?: boolean
     level?: number
     levels?: number[]
+    banner?: boolean
   }
 
-  let { mode, active = false, level = 0, levels = [] }: Props = $props()
+  let { mode, active = false, level = 0, levels = [], banner = false }: Props = $props()
 
   interface Cluster {
     c: number
@@ -51,6 +52,7 @@
 
   let currentMode: 'file' | 'voice' = 'file'
   let isActive = false
+  let isBanner = false
   let targetMic = 0
   let currentLevels: number[] = []
   let targetPointerX = 0.5
@@ -60,6 +62,7 @@
   $effect(() => {
     currentMode = mode
     isActive = active
+    isBanner = banner
     targetMic = level
     currentLevels = levels
   })
@@ -142,18 +145,35 @@
       ctx.fillRect(0, 0, w, h)
 
       const t = reduce.matches ? 0.6 : now / 1000
-      const padX = Math.max(18, w * 0.06)
-      const topY = h * 0.2
-      const botY = h * 0.86
+      const rows = isBanner ? 11 : ROWS
+      const padX = isBanner ? Math.max(20, w * 0.04) : Math.max(18, w * 0.06)
+      const topY = isBanner ? h * 0.42 : h * 0.2
+      const botY = isBanner ? h * 0.89 : h * 0.86
       const drawW = w - padX * 2
-      const rowStep = (botY - topY) / (ROWS - 1)
-      const maxLift = Math.min(28, h * 0.18)
-      const focalRows = new Set([13, 14, 15])
+      const rowStep = (botY - topY) / (rows - 1)
+      const maxLift = isBanner ? Math.min(34, h * 0.25) : Math.min(28, h * 0.18)
+      const focalRows = isBanner ? new Set([6, 7]) : new Set([13, 14, 15])
+
+      let inkGrad: CanvasGradient | null = null
+      let warmGrad: CanvasGradient | null = null
+      if (isBanner) {
+        inkGrad = ctx.createLinearGradient(padX, 0, padX + drawW, 0)
+        inkGrad.addColorStop(0, 'transparent')
+        inkGrad.addColorStop(0.09, colors.ink)
+        inkGrad.addColorStop(0.91, colors.ink)
+        inkGrad.addColorStop(1, 'transparent')
+
+        warmGrad = ctx.createLinearGradient(padX, 0, padX + drawW, 0)
+        warmGrad.addColorStop(0, 'transparent')
+        warmGrad.addColorStop(0.09, colors.warm)
+        warmGrad.addColorStop(0.91, colors.warm)
+        warmGrad.addColorStop(1, 'transparent')
+      }
 
       const ys = new Float32Array(SAMPLES + 1)
 
-      for (let r = 0; r < ROWS; r++) {
-        const vNorm = r / (ROWS - 1)
+      for (let r = 0; r < rows; r++) {
+        const vNorm = r / (rows - 1)
         const baseY = topY + r * rowStep
         const clusters = rowClusters[r]
         const rowBias = Math.sin(vNorm * Math.PI)
@@ -212,32 +232,34 @@
           else ctx.lineTo(x, ys[i])
         }
         const isWarm = focalRows.has(r)
-        ctx.strokeStyle = isWarm ? colors.warm : colors.ink
-        ctx.lineWidth = isWarm ? 1.35 : 0.9 + vNorm * 0.35
-        ctx.globalAlpha = isWarm ? 0.84 : 0.25 + vNorm * 0.62
+        ctx.strokeStyle = isBanner ? (isWarm ? warmGrad! : inkGrad!) : isWarm ? colors.warm : colors.ink
+        ctx.lineWidth = isWarm ? 1.3 : 0.8 + vNorm * 0.35
+        ctx.globalAlpha = isWarm ? 0.82 : isBanner ? 0.16 + vNorm * 0.56 : 0.25 + vNorm * 0.62
         ctx.stroke()
         ctx.globalAlpha = 1
       }
 
-      // Whisper-quiet archival print border & registration crosshairs
-      ctx.save()
-      ctx.strokeStyle = colors.line
-      ctx.lineWidth = 1
-      ctx.globalAlpha = 0.7
-      ctx.strokeRect(10.5, 10.5, Math.max(0, w - 21), Math.max(0, h - 21))
-      ctx.strokeStyle = colors.soft
-      ctx.globalAlpha = 0.35
-      ctx.beginPath()
-      ctx.moveTo(16, 20)
-      ctx.lineTo(24, 20)
-      ctx.moveTo(20, 16)
-      ctx.lineTo(20, 24)
-      ctx.moveTo(w - 24, h - 20)
-      ctx.lineTo(w - 16, h - 20)
-      ctx.moveTo(w - 20, h - 24)
-      ctx.lineTo(w - 20, h - 16)
-      ctx.stroke()
-      ctx.restore()
+      // Whisper-quiet archival print border & registration crosshairs (omitted in banner mode)
+      if (!isBanner) {
+        ctx.save()
+        ctx.strokeStyle = colors.line
+        ctx.lineWidth = 1
+        ctx.globalAlpha = 0.7
+        ctx.strokeRect(10.5, 10.5, Math.max(0, w - 21), Math.max(0, h - 21))
+        ctx.strokeStyle = colors.soft
+        ctx.globalAlpha = 0.35
+        ctx.beginPath()
+        ctx.moveTo(16, 20)
+        ctx.lineTo(24, 20)
+        ctx.moveTo(20, 16)
+        ctx.lineTo(20, 24)
+        ctx.moveTo(w - 24, h - 20)
+        ctx.lineTo(w - 16, h - 20)
+        ctx.moveTo(w - 20, h - 24)
+        ctx.lineTo(w - 20, h - 16)
+        ctx.stroke()
+        ctx.restore()
+      }
     }
 
     const tick = (now: number) => {
@@ -262,6 +284,7 @@
 {#if !potato.on}
   <div
     class="print-canvas"
+    class:banner
     bind:clientWidth={width}
     bind:clientHeight={height}
     onpointermove={onPointerMove}
@@ -283,6 +306,19 @@
     background: var(--art-paper);
     border: 1px solid var(--art-line);
     cursor: crosshair;
+  }
+
+  .print-canvas.banner {
+    aspect-ratio: auto;
+    height: 184px;
+    border-radius: 0;
+    border: 0;
+  }
+
+  @media (max-width: 600px) {
+    .print-canvas.banner {
+      height: 152px;
+    }
   }
 
   canvas {

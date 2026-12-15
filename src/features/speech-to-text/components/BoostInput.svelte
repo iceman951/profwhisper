@@ -5,9 +5,10 @@
   interface Props {
     raw: string
     disabled?: boolean
+    compact?: boolean
   }
 
-  let { raw = $bindable(''), disabled = false }: Props = $props()
+  let { raw = $bindable(''), disabled = false, compact = false }: Props = $props()
 
   const boostTerms = $derived(parseTerms(raw))
   const boostTermSet = $derived(new Set(boostTerms))
@@ -30,12 +31,23 @@
   }
 </script>
 
-<div class="boost-wrap">
-  <div class="boost-head">
+<div class="boost-wrap" class:compact>
+  {#if compact}
     <label class="boost-label" for="boost-terms-input" title="ชื่อและคำเฉพาะที่ต้องการให้จำได้แม่นขึ้น">
       <Icon name="tag" size={13} />
       <span>คำเฉพาะ</span>
     </label>
+
+    <input
+      id="boost-terms-input"
+      type="text"
+      bind:value={raw}
+      placeholder="คำเฉพาะ คั่นด้วย ,"
+      {disabled}
+      autocomplete="off"
+      spellcheck="false"
+    />
+
     {#if boostTerms.length > 0}
       <span class="boost-meta">
         <span class="boost-count">{boostTerms.length} คำ</span>
@@ -49,38 +61,79 @@
         </button>
       </span>
     {/if}
-  </div>
 
-  <input
-    id="boost-terms-input"
-    type="text"
-    bind:value={raw}
-    placeholder="คำเฉพาะ คั่นด้วย ,"
-    {disabled}
-    autocomplete="off"
-    spellcheck="false"
-  />
+    <div class="preset-row" role="group" aria-label="ชุดคำเฉพาะสำเร็จรูป">
+      {#each BOOST_PRESETS as preset (preset.id)}
+        {@const active = isPresetActive(preset)}
+        <button
+          type="button"
+          class="preset-chip"
+          class:active
+          aria-pressed={active}
+          {disabled}
+          title="ชุดคำ{preset.label} ({preset.terms.length} คำ): {preset.terms.slice(0, 6).join(', ')}…"
+          onclick={() => togglePreset(preset)}
+        >
+          {#if active}
+            <Icon name="check" size={12} strokeWidth={2.4} />
+          {/if}
+          <span>{preset.label}</span>
+          <span class="preset-count">{preset.terms.length}</span>
+        </button>
+      {/each}
+    </div>
+  {:else}
+    <div class="boost-head">
+      <label class="boost-label" for="boost-terms-input" title="ชื่อและคำเฉพาะที่ต้องการให้จำได้แม่นขึ้น">
+        <Icon name="tag" size={13} />
+        <span>คำเฉพาะ</span>
+      </label>
+      {#if boostTerms.length > 0}
+        <span class="boost-meta">
+          <span class="boost-count">{boostTerms.length} คำ</span>
+          <button
+            type="button"
+            class="boost-clear"
+            {disabled}
+            onclick={() => (raw = '')}
+          >
+            ล้าง
+          </button>
+        </span>
+      {/if}
+    </div>
 
-  <div class="preset-row" role="group" aria-label="ชุดคำเฉพาะสำเร็จรูป">
-    {#each BOOST_PRESETS as preset (preset.id)}
-      {@const active = isPresetActive(preset)}
-      <button
-        type="button"
-        class="preset-chip"
-        class:active
-        aria-pressed={active}
-        {disabled}
-        title="ชุดคำ{preset.label} ({preset.terms.length} คำ): {preset.terms.slice(0, 6).join(', ')}…"
-        onclick={() => togglePreset(preset)}
-      >
-        {#if active}
-          <Icon name="check" size={12} strokeWidth={2.4} />
-        {/if}
-        <span>{preset.label}</span>
-        <span class="preset-count">{preset.terms.length}</span>
-      </button>
-    {/each}
-  </div>
+    <input
+      id="boost-terms-input"
+      type="text"
+      bind:value={raw}
+      placeholder="คำเฉพาะ คั่นด้วย ,"
+      {disabled}
+      autocomplete="off"
+      spellcheck="false"
+    />
+
+    <div class="preset-row" role="group" aria-label="ชุดคำเฉพาะสำเร็จรูป">
+      {#each BOOST_PRESETS as preset (preset.id)}
+        {@const active = isPresetActive(preset)}
+        <button
+          type="button"
+          class="preset-chip"
+          class:active
+          aria-pressed={active}
+          {disabled}
+          title="ชุดคำ{preset.label} ({preset.terms.length} คำ): {preset.terms.slice(0, 6).join(', ')}…"
+          onclick={() => togglePreset(preset)}
+        >
+          {#if active}
+            <Icon name="check" size={12} strokeWidth={2.4} />
+          {/if}
+          <span>{preset.label}</span>
+          <span class="preset-count">{preset.terms.length}</span>
+        </button>
+      {/each}
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -89,6 +142,32 @@
     grid-template-columns: minmax(0, 1fr);
     min-width: 0;
     gap: 8px;
+  }
+
+  .boost-wrap.compact {
+    display: flex;
+    align-items: center;
+    gap: 8px 10px;
+    flex-wrap: wrap;
+  }
+
+  .boost-wrap.compact .boost-label {
+    flex-shrink: 0;
+    font-size: 0.8rem;
+  }
+
+  .boost-wrap.compact input[type='text'] {
+    flex: 1 1 170px;
+    min-width: 0;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: var(--radius-sm);
+    font-size: var(--font-size-sm);
+  }
+
+  .boost-wrap.compact .boost-meta,
+  .boost-wrap.compact .preset-row {
+    flex-shrink: 0;
   }
 
   .boost-head {
@@ -178,6 +257,12 @@
     font-size: 0.72rem;
     opacity: 0.65;
     font-variant-numeric: tabular-nums;
+  }
+
+  :global(html.potato) .boost-wrap.compact input[type='text'] {
+    height: 26px;
+    border-radius: 0;
+    padding: 0 8px;
   }
 
   :global(html.potato) .boost-clear,
