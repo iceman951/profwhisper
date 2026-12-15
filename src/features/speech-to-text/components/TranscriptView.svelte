@@ -12,9 +12,15 @@
   let showTimestamps = $state(false)
   let copied = $state(false)
 
-  const name = $derived(baseName(stt.file?.name ?? 'transcript'))
+  const name = $derived(
+    stt.resultMode === 'voice' ? 'voice-transcript' : baseName(stt.file?.name ?? 'transcript'),
+  )
   const covered = $derived(stt.stopped ? stt.doneSeconds : stt.duration)
-  const speed = $derived(stt.elapsedMs > 0 ? covered / (stt.elapsedMs / 1000) : 0)
+  const speed = $derived(stt.resultMode !== 'voice' && stt.elapsedMs > 0 ? covered / (stt.elapsedMs / 1000) : 0)
+  const isLive = $derived(stt.phase === 'listening' || stt.phase === 'finalizing')
+  const deviceLabel = $derived(
+    stt.activeDevice === 'webgpu' ? 'WebGPU' : stt.activeDevice === 'wasm' ? 'CPU (WASM)' : null,
+  )
 
   // Live view: the end of what's finished, then the section being worked on. Only the tail, so a 6-hour transcript stays cheap to redraw
   // (a shorter tail in potato mode).
@@ -27,6 +33,12 @@
   $effect(() => {
     void live
     if (liveBox) liveBox.scrollTop = liveBox.scrollHeight
+  })
+  let voiceBox = $state<HTMLElement>()
+  $effect(() => {
+    void stt.text
+    void stt.previewText
+    if (voiceBox) voiceBox.scrollTop = voiceBox.scrollHeight
   })
 
   function formatEta(seconds: number): string {
@@ -83,22 +95,47 @@
       <p class="preview-text" bind:this={liveBox}>{live}</p>
     </div>
   {/if}
+{:else if isLive}
+  <div class="live-transcript" bind:this={voiceBox} aria-live="polite">
+    {#if stt.text || stt.previewText}
+      <p class="live-lines">
+        {#if stt.text}
+          <span class="live-committed">{stt.text}</span>
+        {/if}
+        {#if stt.previewText}
+          <span class="live-draft">{stt.text ? ` ${stt.previewText}` : stt.previewText}</span>
+        {/if}
+        {#if stt.phase === 'listening'}
+          <span class="live-caret" aria-hidden="true"></span>
+        {/if}
+      </p>
+    {:else}
+      <p class="live-placeholder">เริ่มพูดได้เลย ข้อความจะปรากฏที่นี่แบบเรียลไทม์…</p>
+    {/if}
+  </div>
 {:else if stt.phase === 'done'}
   <div class="metrics" aria-label="สรุปผลการแปลง">
-    {#if stt.stopped}
+    {#if stt.resultMode !== 'voice' && stt.stopped}
       <span class="pill">
         <Icon name="stop" size={13} />
         <span>{`หยุดก่อนจบ · ถอดได้ ${formatDuration(stt.doneSeconds)} จาก ${formatDuration(stt.duration)}`}</span>
       </span>
     {/if}
-    <span class="pill">
-      <Icon name="clock" size={13} />
-      <span>{stt.stopped ? 'ใช้เวลา' : 'เสร็จใน'} {formatDuration(stt.elapsedMs / 1000)}</span>
-    </span>
+    {#if stt.resultMode !== 'voice'}
+      <span class="pill">
+        <Icon name="clock" size={13} />
+        <span>{stt.stopped ? 'ใช้เวลา' : 'เสร็จใน'} {formatDuration(stt.elapsedMs / 1000)}</span>
+      </span>
+    {/if}
     <span class="pill">
       <Icon name="waveform" size={13} />
       <span>เสียงยาว {formatDuration(stt.duration)}</span>
     </span>
+    {#if stt.resultMode === 'voice' && deviceLabel}
+      <span class="pill" data-variant="neutral">
+        <span>{deviceLabel}</span>
+      </span>
+    {/if}
     {#if speed >= 1}
       <span class="pill">
         <span class="dot" aria-hidden="true"></span>
@@ -107,7 +144,7 @@
     {/if}
   </div>
 
-  {#if stt.stopped}
+  {#if stt.resultMode !== 'voice' && stt.stopped}
     <div class="resume-bar">
       <span>
         {stt.otherFilePicked
@@ -343,6 +380,48 @@
     color: var(--text);
   }
 
+  .live-transcript {
+    max-height: 360px;
+    min-height: 120px;
+    overflow: auto;
+    padding: 16px 18px;
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    line-height: 1.75;
+    font-size: 0.98rem;
+    color: var(--text);
+  }
+
+  .live-lines {
+    margin: 0;
+    white-space: pre-wrap;
+  }
+
+  .live-committed {
+    color: var(--text);
+  }
+
+  .live-draft {
+    color: var(--muted);
+  }
+
+  .live-caret {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-left: 5px;
+    border-radius: 50%;
+    background: var(--dot-green);
+    vertical-align: middle;
+  }
+
+  .live-placeholder {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+
   .transcript p {
     margin: 0 0 8px;
   }
@@ -395,7 +474,8 @@
   }
 
   :global(html.potato) .preview-text,
-  :global(html.potato) .transcript {
+  :global(html.potato) .transcript,
+  :global(html.potato) .live-transcript {
     background: #ffffff;
     color: #000000;
     border: 1px solid var(--xp-field);

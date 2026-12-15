@@ -9,6 +9,19 @@ export interface BoostPreset {
   terms: string[]
 }
 
+export function parseTerms(raw: string): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const part of raw.split(/[,،、\n]+/)) {
+    const term = part.trim()
+    if (term && !seen.has(term)) {
+      seen.add(term)
+      out.push(term)
+    }
+  }
+  return out
+}
+
 export const BOOST_PRESETS: BoostPreset[] = [
   {
     id: 'finance',

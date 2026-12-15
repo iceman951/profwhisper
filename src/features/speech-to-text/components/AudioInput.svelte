@@ -3,11 +3,12 @@
   import EditorialArt from '$shared/ui/EditorialArt.svelte'
   import Icon from '$shared/ui/Icon.svelte'
   import { isVideoFile } from '../audio'
-  import { BOOST_PRESETS, type BoostPreset } from '../boostPresets'
+  import { parseTerms } from '../boostPresets'
   import { LANGUAGES } from '../languages'
-  import { DEFAULT_MODEL_ID, findModel, supportsBoost } from '../models'
+  import { DEFAULT_MODEL_ID, supportsBoost } from '../models'
   import { isLongFile, type SpeechToText } from '../stt.svelte'
   import AudioPlayer from './AudioPlayer.svelte'
+  import BoostInput from './BoostInput.svelte'
   import ModelPicker from './ModelPicker.svelte'
 
   let { stt }: { stt: SpeechToText } = $props()
@@ -20,49 +21,17 @@
 
   const processing = $derived(stt.phase === 'decoding' || stt.phase === 'transcribing')
   const boostTerms = $derived(parseTerms(boostRaw))
-  const boostTermSet = $derived(new Set(boostTerms))
-  const selectedModel = $derived(findModel(stt.modelId))
+  const selectedModel = $derived(stt.selectedModel)
   const isWhisper = $derived(selectedModel?.engine === 'whisper')
   const canBoost = $derived(selectedModel ? supportsBoost(selectedModel) : true)
   const dlFinalizing = $derived(stt.download.total > 0 && stt.download.loaded >= stt.download.total)
-
-  function isPresetActive(preset: BoostPreset): boolean {
-    return preset.terms.every((t) => boostTermSet.has(t))
-  }
-
-  function togglePreset(preset: BoostPreset) {
-    if (isPresetActive(preset)) {
-      const remove = new Set(preset.terms)
-      boostRaw = boostTerms.filter((t) => !remove.has(t)).join(', ')
-    } else {
-      const merged = [...boostTerms]
-      for (const t of preset.terms) {
-        if (!boostTermSet.has(t)) merged.push(t)
-      }
-      boostRaw = merged.join(', ')
-    }
-  }
-
-  function parseTerms(raw: string): string[] {
-    const seen = new Set<string>()
-    const out: string[] = []
-    for (const part of raw.split(/[,،、\n]+/)) {
-      const term = part.trim()
-      if (term && !seen.has(term)) {
-        seen.add(term)
-        out.push(term)
-      }
-    }
-    return out
-  }
 
   /** Length of the picked file in seconds (NaN until known / when the browser can't tell). */
   let duration = $state(NaN)
   const video = $derived(file !== null && isVideoFile(file))
   const long = $derived(file !== null && isLongFile(duration, file.size))
-  const model = $derived(stt.modelId ? findModel(stt.modelId) : undefined)
   // Whisper-family models decode token by token: fine for a lecture clip, very slow for hours of audio without a GPU.
-  const slowForThis = $derived(model?.engine === 'whisper' && (long || duration > 30 * 60))
+  const slowForThis = $derived(selectedModel?.engine === 'whisper' && (long || duration > 30 * 60))
 
   function pick(files: FileList | null | undefined) {
     const f = files?.[0]
@@ -147,12 +116,12 @@
   </button>
 {/if}
 
-{#if slowForThis && model}
+{#if slowForThis && selectedModel}
   <div class="notice warn" role="status">
     <div class="warn-copy">
       <Icon name="alert" size={15} />
       <span>
-        <strong>{model.name}</strong> เป็นโมเดลขนาดใหญ่ จึงถอดไฟล์ยาวได้ช้า{stt.backend === 'wasm'
+        <strong>{selectedModel.name}</strong> เป็นโมเดลขนาดใหญ่ จึงถอดไฟล์ยาวได้ช้า{stt.backend === 'wasm'
           ? ' และเครื่องนี้ไม่มี WebGPU จึงอาจใช้เวลานานกว่าความยาวไฟล์'
           : ''}
       </span>
@@ -182,56 +151,7 @@
 
 <!-- Only for models that can use it. What was typed is kept while another model is picked. -->
 {#if canBoost}
-  <div class="boost-wrap">
-    <div class="boost-head">
-      <label class="boost-label" for="boost-terms-input">ชื่อและคำเฉพาะที่ต้องการให้จำได้แม่นขึ้น</label>
-      {#if boostTerms.length > 0}
-        <span class="boost-meta">
-          <span class="boost-count">{boostTerms.length} คำ</span>
-          <button
-            type="button"
-            class="boost-clear"
-            disabled={stt.busy}
-            onclick={() => (boostRaw = '')}
-          >
-            ล้าง
-          </button>
-        </span>
-      {/if}
-    </div>
-
-    <input
-      id="boost-terms-input"
-      type="text"
-      bind:value={boostRaw}
-      placeholder="ไม่บังคับ คั่นแต่ละคำด้วยจุลภาค"
-      disabled={stt.busy}
-      autocomplete="off"
-      spellcheck="false"
-    />
-
-    <div class="preset-row" role="group" aria-label="ชุดคำเฉพาะสำเร็จรูป">
-      <span class="preset-label">ชุดคำสำเร็จรูป:</span>
-      {#each BOOST_PRESETS as preset (preset.id)}
-        {@const active = isPresetActive(preset)}
-        <button
-          type="button"
-          class="preset-chip"
-          class:active
-          aria-pressed={active}
-          disabled={stt.busy}
-          title="ชุดคำ{preset.label} ({preset.terms.length} คำ): {preset.terms.slice(0, 6).join(', ')}…"
-          onclick={() => togglePreset(preset)}
-        >
-          {#if active}
-            <Icon name="check" size={12} strokeWidth={2.4} />
-          {/if}
-          <span>{preset.label}</span>
-          <span class="preset-count">{preset.terms.length}</span>
-        </button>
-      {/each}
-    </div>
-  </div>
+  <BoostInput bind:raw={boostRaw} disabled={stt.busy} />
 {/if}
 
 <ModelPicker {stt} />
@@ -412,103 +332,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .boost-wrap {
-    display: grid;
-    gap: 8px;
-  }
-
-  .boost-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 8px;
-  }
-
-  .boost-label {
-    font-size: 0.84rem;
-    font-weight: 500;
-    color: var(--text-2);
-  }
-
-  .boost-meta {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .boost-count {
-    font-size: 0.78rem;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .boost-clear {
-    height: auto;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    color: var(--muted);
-    font-size: 0.78rem;
-    font-weight: 500;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
-
-  .boost-clear:hover:not(:disabled) {
-    background: transparent;
-    color: var(--text);
-  }
-
-  .preset-row {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  .preset-label {
-    font-size: 0.78rem;
-    color: var(--muted);
-    margin-right: 2px;
-  }
-
-  .preset-chip {
-    height: 26px;
-    padding: 0 10px;
-    gap: 4px;
-    border-radius: var(--radius-pill);
-    border: 1px solid var(--border);
-    background: var(--surface-2);
-    color: var(--text-2);
-    font-size: 0.78rem;
-    font-weight: 500;
-  }
-
-  .preset-chip:hover:not(:disabled) {
-    border-color: var(--border-strong);
-    background: var(--surface-3);
-    color: var(--text);
-  }
-
-  .preset-chip.active {
-    border-color: var(--accent);
-    background: var(--accent);
-    color: var(--on-accent);
-  }
-
-  .preset-chip.active:hover:not(:disabled) {
-    border-color: var(--accent-hover);
-    background: var(--accent-hover);
-    color: var(--on-accent);
-  }
-
-  .preset-count {
-    font-size: 0.72rem;
-    opacity: 0.65;
-    font-variant-numeric: tabular-nums;
-  }
-
   .action-bar {
     display: flex;
     align-items: end;
@@ -678,35 +501,5 @@
   :global(html.potato) .notice.warn {
     border-color: #000000;
     border-radius: 7px;
-  }
-
-  :global(html.potato) .boost-clear,
-  :global(html.potato) .boost-clear:hover:not(:disabled) {
-    border: 0;
-    background: transparent;
-    box-shadow: none !important;
-    color: #0b4fc4;
-  }
-
-  :global(html.potato) .preset-chip,
-  :global(html.potato) .preset-chip:hover:not(:disabled) {
-    height: 24px;
-    padding: 0 9px;
-    border: 1px solid var(--xp-button-edge);
-    border-radius: 3px;
-    background: var(--xp-button);
-    color: #000000;
-    font-weight: 400;
-  }
-
-  :global(html.potato) .preset-chip:hover:not(:disabled) {
-    box-shadow: var(--xp-hover) !important;
-  }
-
-  :global(html.potato) .preset-chip.active,
-  :global(html.potato) .preset-chip.active:hover:not(:disabled) {
-    border-color: var(--xp-button-edge);
-    background: var(--xp-select);
-    color: #ffffff;
   }
 </style>

@@ -19,6 +19,7 @@
     | 'pause'
     | 'volume'
     | 'volume-off'
+    | 'mic'
     | 'chevron-down'
     | 'trash'
     | 'uninstall'
@@ -99,6 +100,9 @@
   {:else if name === 'volume-off'}
     <path d="M11 5 6 9H3v6h3l5 4V5Z" />
     <path d="m16 9.5 5 5m0-5-5 5" />
+  {:else if name === 'mic'}
+    <rect x="9" y="2.5" width="6" height="11.5" rx="3" />
+    <path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4.5M8.5 21.5h7" />
   {:else if name === 'stop'}
     <rect x="6" y="6" width="12" height="12" rx="2" />
   {:else if name === 'refresh'}

@@ -1,11 +1,20 @@
 /**
- * The page's single source of truth for speech-to-text.
+ * The page's single source of truth for speech-to-text (File & Voice modes).
  * Components read these $state fields and call the methods; only this file talks to the worker.
  */
 import type { Backend } from '$shared/device'
 import { potato } from '$shared/potato.svelte'
 import { decodeAudioFile, levelsPerSecond, probeDuration, SAMPLE_RATE } from './audio'
-import { DEFAULT_MODEL_ID, POTATO_MODELS, STT_MODELS } from './models'
+import { startMicrophone, type MicSession } from './microphone'
+import {
+  ALL_MODEL_IDS,
+  DEFAULT_MODEL_ID,
+  DEFAULT_VOICE_MODEL_ID,
+  POTATO_MODELS,
+  POTATO_VOICE_MODELS,
+  STT_MODELS,
+  VOICE_MODELS,
+} from './models'
 import type { Segment, WorkerRequest, WorkerResponse } from './protocol'
 
 /**
@@ -21,23 +30,55 @@ export function isLongFile(duration: number, size: number): boolean {
   return Number.isFinite(duration) ? duration > LONG_AUDIO_S : size > SMALL_FILE_BYTES
 }
 
-export type Phase = 'idle' | 'downloading' | 'ready' | 'decoding' | 'transcribing' | 'done' | 'error'
+export type Mode = 'file' | 'voice'
+export type Phase =
+  | 'idle'
+  | 'downloading'
+  | 'ready'
+  | 'decoding'
+  | 'transcribing'
+  | 'listening'
+  | 'finalizing'
+  | 'done'
+  | 'error'
 
-const STORAGE_KEY = 'profwhisper.model'
-function loadSavedModelId(potato: boolean): string {
-  const offered = potato ? POTATO_MODELS : STT_MODELS
+const STORAGE_KEYS: Record<Mode, string> = {
+  file: 'profwhisper.model',
+  voice: 'profwhisper.voiceModel',
+}
+
+function initialMode(): Mode {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY)
+    return typeof location !== 'undefined' && location.hash === '#voice' ? 'voice' : 'file'
+  } catch {
+    return 'file'
+  }
+}
+
+function offeredFor(mode: Mode, isPotato: boolean) {
+  if (mode === 'voice') return isPotato ? POTATO_VOICE_MODELS : VOICE_MODELS
+  return isPotato ? POTATO_MODELS : STT_MODELS
+}
+
+function defaultFor(mode: Mode, isPotato: boolean): string {
+  if (mode === 'voice') return isPotato ? POTATO_VOICE_MODELS[0].id : DEFAULT_VOICE_MODEL_ID
+  return isPotato ? POTATO_MODELS[0].id : DEFAULT_MODEL_ID
+}
+
+function loadSavedModelId(mode: Mode, isPotato: boolean): string {
+  const offered = offeredFor(mode, isPotato)
+  try {
+    const saved = localStorage.getItem(STORAGE_KEYS[mode])
     if (saved && offered.some((m) => m.id === saved)) return saved
   } catch {
     // Ignore storage errors (private mode / disabled storage).
   }
-  return potato ? POTATO_MODELS[0].id : DEFAULT_MODEL_ID
+  return defaultFor(mode, isPotato)
 }
 
-function saveModelId(modelId: string) {
+function saveModelId(mode: Mode, modelId: string) {
   try {
-    localStorage.setItem(STORAGE_KEY, modelId)
+    localStorage.setItem(STORAGE_KEYS[mode], modelId)
   } catch {
     // Ignore storage errors.
   }
@@ -47,10 +88,27 @@ export class SpeechToText {
   backend = $state<Backend | null>(null)
   cachedModelIds = $state<string[]>([])
 
-  /** The models the picker offers (potato mode, switched in the top bar: only small ones that run well on CPU). */
-  models = $derived(potato.on ? POTATO_MODELS : STT_MODELS)
-  modelId = $state<string>(loadSavedModelId(potato.on))
+  mode = $state<Mode>(initialMode())
+  #fileModelId = $state<string>(loadSavedModelId('file', potato.on))
+  #voiceModelId = $state<string>(loadSavedModelId('voice', potato.on))
+
+  /** Full catalog for the active mode (all 8 file models, or the 4 voice streaming models). */
+  catalog = $derived(this.mode === 'voice' ? VOICE_MODELS : STT_MODELS)
+  /** The models the picker offers (potato mode offers only small models that run well on CPU). */
+  models = $derived(
+    this.mode === 'voice'
+      ? potato.on
+        ? POTATO_VOICE_MODELS
+        : VOICE_MODELS
+      : potato.on
+        ? POTATO_MODELS
+        : STT_MODELS,
+  )
+  modelId = $derived(this.mode === 'voice' ? this.#voiceModelId : this.#fileModelId)
+  selectedModel = $derived(this.catalog.find((m) => m.id === this.modelId) ?? this.models[0])
+
   loadedModelId = $state<string | null>(null)
+  activeDevice = $state<Backend | null>(null)
   deletingModelId = $state<string | null>(null)
   phase = $state<Phase>('idle')
   error = $state<string | null>(null)
@@ -66,6 +124,13 @@ export class SpeechToText {
   progress = $state(0)
   previewText = $state('')
   elapsedMs = $state(0)
+
+  /** Which mode produced the current result card, so file and voice views stay distinct. */
+  resultMode = $state<Mode | null>(null)
+  /** Smoothed 0..1 microphone input level while listening. */
+  micLevel = $state(0)
+  /** Live session elapsed time in ms. */
+  liveElapsedMs = $state(0)
 
   /** True while (or after) a long file is worked on section by section. */
   sectioned = $state(false)
@@ -99,6 +164,8 @@ export class SpeechToText {
     this.phase === 'downloading' ||
       this.phase === 'decoding' ||
       this.phase === 'transcribing' ||
+      this.phase === 'listening' ||
+      this.phase === 'finalizing' ||
       this.deletingModelId !== null,
   )
 
@@ -117,11 +184,14 @@ export class SpeechToText {
   /** Shared stop flag the worker checks while it runs (needs cross-origin isolation, which _headers sets). */
   #stop = typeof SharedArrayBuffer !== 'undefined' && crossOriginIsolated ? new Int32Array(new SharedArrayBuffer(4)) : null
   #wakeLock: WakeLockSentinel | null = null
+  #mic: MicSession | null = null
+  #liveStartedAt = 0
+  #liveTimer: ReturnType<typeof setInterval> | null = null
 
   constructor() {
     this.#worker = new Worker(new URL('./stt.worker.ts', import.meta.url), { type: 'module' })
     this.#worker.onmessage = (e: MessageEvent<WorkerResponse>) => this.#handle(e.data)
-    this.#send({ type: 'check-cache', modelIds: STT_MODELS.map((m) => m.id) })
+    this.#send({ type: 'check-cache', modelIds: ALL_MODEL_IDS })
     // The browser drops a wake lock when the tab is hidden; take it again when the user comes back.
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && this.busy) void this.#keepAwake()
@@ -133,15 +203,47 @@ export class SpeechToText {
     return this.#stop !== null
   }
 
+  #setActiveModelId(modelId: string) {
+    if (this.mode === 'voice') this.#voiceModelId = modelId
+    else this.#fileModelId = modelId
+    saveModelId(this.mode, modelId)
+  }
+
+  setMode(next: Mode) {
+    if (this.busy || next === this.mode) return
+    this.mode = next
+    this.error = null
+    try {
+      const target = next === 'voice' ? '#voice' : `${location.pathname}${location.search}`
+      history.replaceState(null, '', target)
+    } catch {
+      // Ignore history errors in restricted frames.
+    }
+
+    const offered = this.models
+    if (!offered.some((m) => m.id === this.modelId)) {
+      this.#setActiveModelId(offered[0].id)
+    }
+
+    if (this.loadedModelId === this.modelId) {
+      this.phase = this.resultMode === next && this.text ? 'done' : 'ready'
+    } else if (this.cachedModelIds.includes(this.modelId)) {
+      this.#loadModel(this.modelId)
+    } else {
+      this.phase = 'idle'
+    }
+  }
+
   selectModel(modelId: string) {
     if (this.busy || modelId === this.modelId) return
-    this.modelId = modelId
-    saveModelId(modelId)
+    this.#setActiveModelId(modelId)
     this.error = null
-    if (this.cachedModelIds.includes(modelId)) {
+    if (this.loadedModelId === modelId) {
+      this.phase = 'ready'
+    } else if (this.cachedModelIds.includes(modelId)) {
       this.#loadModel(modelId)
     } else {
-      this.phase = this.loadedModelId === modelId ? 'ready' : 'idle'
+      this.phase = 'idle'
     }
   }
 
@@ -152,8 +254,7 @@ export class SpeechToText {
 
   downloadModel(modelId: string) {
     if (this.busy) return
-    this.modelId = modelId
-    saveModelId(modelId)
+    this.#setActiveModelId(modelId)
     this.#loadModel(modelId)
   }
 
@@ -191,6 +292,7 @@ export class SpeechToText {
 
   async #runTranscribe(file: File, language: string | null, boost: string[], startAt = 0) {
     this.#last = { language, boost }
+    this.resultMode = 'file'
     if (startAt === 0) {
       this.text = ''
       this.segments = []
@@ -237,6 +339,93 @@ export class SpeechToText {
     this.stopping = true
   }
 
+  /** Start live microphone voice-to-text streaming using the currently loaded streaming model. */
+  async startListening(boost: string[] = []) {
+    if (this.busy || !this.modelReady || this.mode !== 'voice') return
+    this.error = null
+    try {
+      const mic = await startMicrophone({
+        onSamples: (samples, rms) => {
+          if (this.phase !== 'listening') return
+          const level = Math.min(1, rms * 9)
+          this.micLevel = Math.max(level, this.micLevel * 0.6)
+          this.#send({ type: 'live-chunk', samples }, [samples.buffer])
+        },
+        onEnded: (message) => {
+          this.error = message
+          void this.stopListening()
+        },
+      })
+      this.#mic = mic
+    } catch (err) {
+      this.error = err instanceof Error ? err.message : String(err)
+      this.phase = this.modelReady ? 'ready' : 'idle'
+      return
+    }
+
+    this.text = ''
+    this.segments = []
+    this.previewText = ''
+    this.stopped = false
+    this.sectioned = false
+    this.doneSeconds = 0
+    this.duration = 0
+    this.elapsedMs = 0
+    this.liveElapsedMs = 0
+    this.micLevel = 0
+    this.resultMode = 'voice'
+    this.phase = 'listening'
+    this.#liveStartedAt = performance.now()
+    this.#stopLiveTimer()
+    this.#liveTimer = setInterval(() => {
+      if (this.phase === 'listening') {
+        this.liveElapsedMs = performance.now() - this.#liveStartedAt
+        this.micLevel *= 0.85
+      }
+    }, 150)
+
+    void this.#keepAwake()
+    const boostField = boost.length ? { boost } : {}
+    this.#send({ type: 'live-start', ...boostField })
+  }
+
+  /** Stop microphone capture, flush trailing audio, and finalize the live transcript. */
+  async stopListening() {
+    if (this.phase !== 'listening') return
+    this.phase = 'finalizing'
+    this.#stopLiveTimer()
+    this.liveElapsedMs = performance.now() - this.#liveStartedAt
+    this.micLevel = 0
+    await this.#stopMicOnly()
+    this.#send({ type: 'live-stop' })
+  }
+
+  clearResult() {
+    if (this.busy) return
+    this.text = ''
+    this.segments = []
+    this.previewText = ''
+    this.stopped = false
+    this.duration = 0
+    this.elapsedMs = 0
+    this.liveElapsedMs = 0
+    this.resultMode = null
+    this.phase = this.modelReady ? 'ready' : 'idle'
+  }
+
+  #stopLiveTimer() {
+    if (this.#liveTimer !== null) {
+      clearInterval(this.#liveTimer)
+      this.#liveTimer = null
+    }
+  }
+
+  async #stopMicOnly() {
+    const mic = this.#mic
+    this.#mic = null
+    if (mic) await mic.stop().catch(() => {})
+  }
+
   #started() {
     if (this.phase === 'transcribing') return
     this.phase = 'transcribing'
@@ -281,6 +470,7 @@ export class SpeechToText {
         break
       case 'ready':
         this.loadedModelId = msg.modelId
+        this.activeDevice = msg.device
         if (!this.cachedModelIds.includes(msg.modelId)) this.cachedModelIds = [...this.cachedModelIds, msg.modelId]
         if (this.#pending) {
           const job = this.#pending
@@ -295,6 +485,7 @@ export class SpeechToText {
         this.cachedModelIds = this.cachedModelIds.filter((id) => id !== msg.modelId)
         if (this.loadedModelId === msg.modelId) {
           this.loadedModelId = null
+          this.activeDevice = null
           if (this.phase === 'ready') this.phase = 'idle'
         }
         break
@@ -338,6 +529,24 @@ export class SpeechToText {
         this.phase = 'done'
         this.#release()
         break
+      case 'live-update':
+        this.text = msg.text
+        this.segments = msg.segments
+        this.previewText = msg.draft
+        if (msg.device) this.activeDevice = msg.device
+        break
+      case 'live-done':
+        this.#stopLiveTimer()
+        this.#release()
+        this.micLevel = 0
+        this.text = msg.text
+        this.segments = msg.segments
+        this.previewText = ''
+        this.duration = this.liveElapsedMs / 1000
+        this.elapsedMs = this.liveElapsedMs
+        if (msg.device) this.activeDevice = msg.device
+        this.phase = 'done'
+        break
       case 'error':
         this.#fail(msg.message)
         break
@@ -345,6 +554,11 @@ export class SpeechToText {
   }
 
   #fail(message: string) {
+    const wasLive = this.phase === 'listening' || this.phase === 'finalizing'
+    this.#stopLiveTimer()
+    void this.#stopMicOnly()
+    this.micLevel = 0
+    if (wasLive) this.#send({ type: 'live-cancel' })
     this.#release()
     this.stopping = false
     this.#pending = null

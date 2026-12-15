@@ -1,8 +1,9 @@
 <script lang="ts">
+  import type { Backend } from '$shared/device'
   import { formatBytes } from '$shared/format'
   import { potato } from '$shared/potato.svelte'
   import Icon from '$shared/ui/Icon.svelte'
-  import { findModel, LEADERBOARD_URL, POTATO_MAX_MB } from '../models'
+  import { LEADERBOARD_URL, POTATO_MAX_MB, type SttModel } from '../models'
   import type { SpeechToText } from '../stt.svelte'
 
   interface Props {
@@ -18,7 +19,7 @@
 
   const backend = $derived(stt.backend ?? 'wasm')
   const downloading = $derived(stt.phase === 'downloading')
-  const selectedModel = $derived(findModel(stt.modelId) ?? stt.models[0])
+  const selectedModel = $derived(stt.selectedModel)
   const selectedCached = $derived(stt.cachedModelIds.includes(selectedModel.id))
   const selectedReady = $derived(stt.modelReady)
   const cachedModels = $derived(stt.models.filter((m) => stt.cachedModelIds.includes(m.id)))
@@ -35,8 +36,19 @@
           ? 'กำลังโหลดโมเดลเข้าหน่วยความจำ…'
           : 'กำลังเชื่อมต่อเพื่อดาวน์โหลด…',
   )
-  const CER_TITLE = 'อัตราตัวอักษรผิด (CER) จาก Thai ASR Leaderboard แบบ Offline ไม่รวมชุดภาษาอีสาน ยิ่งน้อยยิ่งแม่น'
+  const CER_TITLE = $derived(
+    stt.mode === 'voice'
+      ? 'อัตราตัวอักษรผิด (CER) จาก Thai ASR Leaderboard โหมด Streaming ยิ่งน้อยยิ่งแม่น'
+      : 'อัตราตัวอักษรผิด (CER) จาก Thai ASR Leaderboard แบบ Offline ไม่รวมชุดภาษาอีสาน ยิ่งน้อยยิ่งแม่น',
+  )
   const visibleModels = $derived(filter === 'cached' && cachedModels.length > 0 ? cachedModels : stt.models)
+
+  function runtimeLabel(m: SttModel, b: Backend): string | null {
+    if (m.runtimeHint === 'cpu-only') return 'CPU (WASM)'
+    if (m.runtimeHint === 'hybrid-gpu') return b === 'webgpu' ? 'แนะนำ WebGPU' : 'CPU (ช้า)'
+    if (m.runtimeHint === 'webgpu-or-cpu') return 'WebGPU / CPU'
+    return null
+  }
 
   function clearConfirm() {
     confirmDeleteId = null
@@ -121,6 +133,9 @@
             {#if selectedModel.recommended}
               <span class="badge-chip">แนะนำ</span>
             {/if}
+            {#if selectedModel.nativeStreaming}
+              <span class="tag-chip">สตรีมสดแท้</span>
+            {/if}
           </div>
           <span class="bar-meta">
             {#if downloading}
@@ -130,7 +145,7 @@
                   ? 'กำลังโหลดเข้าหน่วยความจำ'
                   : 'กำลังดาวน์โหลด'}
             {:else if selectedReady}
-              พร้อมใช้งาน
+              พร้อมใช้งาน{stt.activeDevice ? ` · ${stt.activeDevice === 'webgpu' ? 'WebGPU' : 'CPU'}` : ''}
             {:else if selectedCached}
               โหลดไว้แล้วในเครื่อง
             {:else}
@@ -196,7 +211,11 @@
 
   {#if potato.on}
     <p class="potato-note">
-      โหมด potato เปิดอยู่ · แสดงเฉพาะ {stt.models.length} โมเดลเล็ก (ไม่เกิน {POTATO_MAX_MB} MB) ที่ถอดบน CPU ได้ดี
+      {#if stt.mode === 'voice'}
+        โหมด potato เปิดอยู่ · ใช้เฉพาะ Paxa PoopeyASR (57 MB) ซึ่งเป็นโมเดลเดียวที่สตรีมเสียงสดบน CPU ได้ทันเวลาจริง
+      {:else}
+        โหมด potato เปิดอยู่ · แสดงเฉพาะ {stt.models.length} โมเดลเล็ก (ไม่เกิน {POTATO_MAX_MB} MB) ที่ถอดบน CPU ได้ดี
+      {/if}
     </p>
   {/if}
 </div>
@@ -289,6 +308,7 @@
         {@const deleting = stt.deletingModelId === m.id}
         {@const confirming = confirmDeleteId === m.id}
         {@const size = m.sizeMB[backend]}
+        {@const rt = runtimeLabel(m, backend)}
 
         <div class="model-row" class:active>
           <button
@@ -306,6 +326,9 @@
                 {#if m.recommended}
                   <span class="badge-chip">แนะนำ</span>
                 {/if}
+                {#if m.nativeStreaming}
+                  <span class="tag-chip">สตรีมสดแท้</span>
+                {/if}
                 {#if active}
                   <span class="selected-tag">ที่เลือก</span>
                 {/if}
@@ -315,6 +338,9 @@
           </button>
 
           <div class="row-meta">
+            {#if rt}
+              <span class="metric-chip">{rt}</span>
+            {/if}
             <span class="metric-chip" title={CER_TITLE}>ผิด {m.cer.toFixed(1)}%</span>
 
             {#if loaded}
@@ -849,7 +875,8 @@
     color: var(--text);
   }
 
-  .selected-tag {
+  .selected-tag,
+  .tag-chip {
     font-size: 11px;
     font-weight: 600;
     color: var(--text-2);
@@ -857,6 +884,11 @@
     border-radius: var(--radius-pill);
     border: 1px solid var(--border-strong);
     background: var(--surface);
+  }
+
+  .tag-chip {
+    border-color: var(--border);
+    background: var(--surface-2);
   }
 
   .row-note {
@@ -1091,6 +1123,14 @@
 
   :global(html.potato) .selected-tag {
     display: none;
+  }
+
+  :global(html.potato) .tag-chip {
+    border-radius: 3px;
+    border-color: var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 400;
   }
 
   :global(html.potato) .model-dialog {

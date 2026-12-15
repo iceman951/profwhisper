@@ -27,7 +27,7 @@ export interface RnntSessions {
   joiner: SessionLike
 }
 
-interface TrieNode {
+export interface TrieNode {
   children: Map<number, TrieNode>
 }
 
@@ -93,7 +93,7 @@ function insertTrie(root: TrieNode, ids: number[]) {
   }
 }
 
-function buildBoostTrie(terms: string[] | undefined, vocab: RnntVocab): TrieNode | null {
+export function buildBoostTrie(terms: string[] | undefined, vocab: RnntVocab): TrieNode | null {
   if (!terms?.length) return null
   const pieceToId = new Map<string, number>()
   for (let id = 0; id < vocab.pieces.length; id++) {
@@ -230,7 +230,7 @@ export async function decodeWindow(
   return tokens
 }
 
-function toSegments(tokens: { id: number; frame: number }[], offset: number, vocab: RnntVocab): CtcSegment[] {
+export function toSegments(tokens: { id: number; frame: number }[], offset: number, vocab: RnntVocab): CtcSegment[] {
   const segs: CtcSegment[] = []
   let cur: { id: number; frame: number }[] = []
   const flush = () => {

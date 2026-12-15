@@ -1,25 +1,27 @@
 <script lang="ts">
   import Icon from '$shared/ui/Icon.svelte'
-  import { LEADERBOARD_URL, STT_MODELS } from '../models'
+  import { LEADERBOARD_URL, STT_MODELS, VOICE_MODELS } from '../models'
 
   interface CreatorGroup {
     name: string
-    license: string
-    models: { id: string; name: string; url: string }[]
+    models: { id: string; name: string; url: string; license: string }[]
   }
 
-  // Group models by creator in catalog order so every author and every model link stays in sync with models.ts.
+  // Group models by creator across both catalogs (deduplicated by model id).
   const creators: CreatorGroup[] = (() => {
     const map = new Map<string, CreatorGroup>()
-    for (const m of STT_MODELS) {
+    const seenIds = new Set<string>()
+    for (const m of [...STT_MODELS, ...VOICE_MODELS]) {
+      if (seenIds.has(m.id)) continue
+      seenIds.add(m.id)
+      const entry = { id: m.id, name: m.name, url: m.credit.url, license: m.credit.license }
       const existing = map.get(m.credit.name)
       if (existing) {
-        existing.models.push({ id: m.id, name: m.name, url: m.credit.url })
+        existing.models.push(entry)
       } else {
         map.set(m.credit.name, {
           name: m.credit.name,
-          license: m.credit.license,
-          models: [{ id: m.id, name: m.name, url: m.credit.url }],
+          models: [entry],
         })
       }
     }
@@ -53,7 +55,7 @@
               href={model.url}
               target="_blank"
               rel="noopener noreferrer"
-              title="{model.name} โดย {creator.name} · {creator.license}"
+              title="{model.name} โดย {creator.name} · {model.license}"
             >{model.name}</a>
           {/each}
         </dd>

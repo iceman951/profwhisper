@@ -29,6 +29,10 @@ interface BaseModel {
   cer: number
   /** Original authors, for the credit line (required by CC BY-SA and friends). */
   credit: { name: string; url: string; license: string }
+  /** Where the model actually runs, for UI badges and CPU warnings. */
+  runtimeHint?: 'webgpu-or-cpu' | 'hybrid-gpu' | 'cpu-only'
+  /** True when the model maintains native streaming state across audio chunks. */
+  nativeStreaming?: boolean
 }
 
 /** Whisper-architecture models, run by transformers.js. */
@@ -202,7 +206,89 @@ export const POTATO_MODELS: SttModel[] = STT_MODELS.filter((m) => m.engine !== '
   .sort((a, b) => a.cer - b.cer)
   .slice(0, 3)
 
-export const findModel = (id: string): SttModel | undefined => STT_MODELS.find((m) => m.id === id)
+/**
+ * The 4 streaming-capable models offered in Voice-to-Text (microphone) mode,
+ * sorted by Thai ASR Leaderboard streaming CER (lowest error first).
+ */
+export const VOICE_MODELS: SttModel[] = [
+  {
+    engine: 'rnnt',
+    id: `${HF_OWNER}/pruksa-v3-web`,
+    name: 'Genius-Tree Pruksa v3.0 (streaming)',
+    description: 'FastConformer-RNNT ไทย/อังกฤษ (618M) แม่นยำสูง แนะนำใช้กับ WebGPU',
+    cer: 15.4,
+    sizeMB: { wasm: 465, webgpu: 465 },
+    runtimeHint: 'hybrid-gpu',
+    encoder: 'onnx/encoder_q4.onnx',
+    decoder: 'onnx/decoder.onnx',
+    joiner: 'onnx/joiner.onnx',
+    vocab: 'vocab.json',
+    credit: { name: 'Genius-Tree', url: 'https://huggingface.co/geniustree/pruksa', license: 'CC BY-SA 4.0' },
+  },
+  {
+    engine: 'paxa',
+    id: 'paxalabs/paxa-poopeyasr-50m',
+    name: 'Paxa PoopeyASR (streaming)',
+    description: 'สตรีมสดแท้ (50M) เบา เร็ว หน่วงต่ำ ใช้ได้ทั้ง WebGPU และ CPU',
+    cer: 17.0,
+    sizeMB: { wasm: 57, webgpu: 57 },
+    recommended: true,
+    nativeStreaming: true,
+    runtimeHint: 'webgpu-or-cpu',
+    credit: { name: 'Paxa PoopeyASR by Paxa Labs', url: 'https://paxalabs.com/models/paxa-poopeyasr', license: 'CC BY-SA 4.0' },
+  },
+  {
+    engine: 'rnnt',
+    id: `${HF_OWNER}/pathumma-asr-0.6b-web`,
+    name: 'Pathumma ASR Streaming 0.6B',
+    description: 'FastConformer-RNNT Streaming ไทย/อังกฤษ (600M) จาก NECTEC แนะนำใช้กับ WebGPU',
+    cer: 17.7,
+    sizeMB: { wasm: 465, webgpu: 465 },
+    runtimeHint: 'hybrid-gpu',
+    encoder: 'onnx/encoder_q4.onnx',
+    decoder: 'onnx/decoder.onnx',
+    joiner: 'onnx/joiner.onnx',
+    vocab: 'vocab.json',
+    credit: {
+      name: 'NECTEC (Pathumma)',
+      url: 'https://huggingface.co/nectec/Pathumma-asr-streaming-th-0.6b',
+      license: 'NVIDIA Open Model License',
+    },
+  },
+  {
+    engine: 'ctc',
+    id: `${HF_OWNER}/visai-openspeech-ctc-web`,
+    name: 'VISAI OpenSpeech Streaming',
+    description: 'โมเดล CTC ภาษาไทย (337M) จาก VISAI AI รันบน CPU (WASM)',
+    cer: 18.7,
+    sizeMB: { wasm: 170, webgpu: 170 },
+    runtimeHint: 'cpu-only',
+    onnx: 'onnx/encoder_ctc_q4.onnx',
+    vocab: 'vocab.json',
+    credit: {
+      name: 'VISAI AI',
+      url: 'https://huggingface.co/VISAI-AI/visai-openspeech-streaming-flash-preview',
+      license: 'CC BY-SA 4.0',
+    },
+  },
+]
+
+export const DEFAULT_VOICE_MODEL_ID = (VOICE_MODELS.find((m) => m.recommended) ?? VOICE_MODELS[0]).id
+
+/**
+ * In Potato mode, Voice-to-Text keeps only Paxa PoopeyASR (57 MB, 50M): the sole model among the 4
+ * with true stateful chunk streaming small enough to keep up with live speech on weak CPUs.
+ */
+export const POTATO_VOICE_MODELS: SttModel[] = VOICE_MODELS.filter((m) => m.engine === 'paxa')
+
+/** Deduplicated list of every model id across both File and Voice modes (for worker cache checks). */
+export const ALL_MODEL_IDS: string[] = [...new Set([...STT_MODELS, ...VOICE_MODELS].map((m) => m.id))]
+
+export function findModel(id: string, mode?: 'file' | 'voice'): SttModel | undefined {
+  if (mode === 'voice') return VOICE_MODELS.find((m) => m.id === id)
+  if (mode === 'file') return STT_MODELS.find((m) => m.id === id)
+  return STT_MODELS.find((m) => m.id === id) ?? VOICE_MODELS.find((m) => m.id === id)
+}
 
 /**
  * Real term boosting only exists in the RNN-T and Paxa decoders. Whisper can only take terms as a text

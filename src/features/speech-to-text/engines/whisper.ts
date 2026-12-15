@@ -59,6 +59,7 @@ export async function loadWhisper(model: WhisperModel, backend: Backend, onDownl
   })) as AutomaticSpeechRecognitionPipeline
 
   return {
+    device: backend,
     transcribe: (audio, language, onProgress, boost) => transcribe(asr, audio, language, onProgress, boost),
     dispose: () => asr.dispose(),
   }

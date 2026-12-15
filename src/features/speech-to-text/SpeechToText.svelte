@@ -4,6 +4,7 @@
   import AudioInput from './components/AudioInput.svelte'
   import ModelCredits from './components/ModelCredits.svelte'
   import TranscriptView from './components/TranscriptView.svelte'
+  import VoiceInput from './components/VoiceInput.svelte'
   import { SpeechToText } from './stt.svelte'
 
   const stt = new SpeechToText()
@@ -11,7 +12,12 @@
   $effect(() => stt.keepOfferedModel())
 
   const hasOutput = $derived(
-    stt.phase === 'decoding' || stt.phase === 'transcribing' || stt.phase === 'done',
+    stt.resultMode === stt.mode &&
+      (stt.phase === 'decoding' ||
+        stt.phase === 'transcribing' ||
+        stt.phase === 'listening' ||
+        stt.phase === 'finalizing' ||
+        stt.phase === 'done'),
   )
 </script>
 
@@ -35,15 +41,56 @@
     </div>
   {/if}
 
-  <section class="card" aria-label="ตั้งค่าและอัปโหลดไฟล์เสียง">
-    <AudioInput {stt} />
+  <div class="mode-tabs" role="tablist" aria-label="โหมดการถอดเสียง">
+    <button
+      type="button"
+      role="tab"
+      aria-selected={stt.mode === 'file'}
+      class="mode-tab"
+      class:active={stt.mode === 'file'}
+      disabled={stt.busy}
+      onclick={() => stt.setMode('file')}
+    >
+      <Icon name="file-audio" size={16} />
+      <span>ไฟล์เสียง / วิดีโอ</span>
+    </button>
+    <button
+      type="button"
+      role="tab"
+      aria-selected={stt.mode === 'voice'}
+      class="mode-tab"
+      class:active={stt.mode === 'voice'}
+      disabled={stt.busy}
+      onclick={() => stt.setMode('voice')}
+    >
+      <Icon name="mic" size={16} />
+      <span>พูดจากไมโครโฟน</span>
+    </button>
+  </div>
+
+  <section
+    class="card"
+    aria-label={stt.mode === 'voice' ? 'พูดจากไมโครโฟน (Voice to Text)' : 'ตั้งค่าและอัปโหลดไฟล์เสียง'}
+  >
+    {#if stt.mode === 'voice'}
+      <VoiceInput {stt} />
+    {:else}
+      <AudioInput {stt} />
+    {/if}
   </section>
 
   {#if hasOutput}
     <section class="card" aria-label="ผลลัพธ์">
       <div class="result-head">
         <h2>ผลลัพธ์</h2>
-        {#if stt.phase === 'done' && stt.stopped}
+        {#if stt.phase === 'listening'}
+          <span class="pill">
+            <span class="dot" aria-hidden="true"></span>
+            <span>กำลังฟัง…</span>
+          </span>
+        {:else if stt.phase === 'finalizing'}
+          <span class="pill" data-variant="neutral">กำลังสรุป…</span>
+        {:else if stt.phase === 'done' && stt.stopped}
           <span class="pill" data-variant="neutral">หยุดแล้ว</span>
         {:else if stt.phase === 'done'}
           <span class="pill">
@@ -143,6 +190,47 @@
     font-weight: 500;
   }
 
+  .mode-tabs {
+    display: inline-grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    box-shadow: var(--shadow-xs);
+    justify-self: start;
+  }
+
+  .mode-tab {
+    height: var(--size-element-sm);
+    padding: 0 16px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--text-2);
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+  }
+
+  .mode-tab:hover:not(:disabled) {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+
+  .mode-tab.active,
+  .mode-tab.active:hover:not(:disabled) {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  @media (max-width: 520px) {
+    .mode-tabs {
+      display: grid;
+      width: 100%;
+    }
+  }
+
   .card {
     background: var(--surface);
     border: 1px solid var(--border);
@@ -229,5 +317,38 @@
     border: 1px solid #000000;
     border-radius: 7px;
     color: #000000;
+  }
+
+  :global(html.potato) .mode-tabs {
+    display: inline-flex;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  :global(html.potato) .mode-tab,
+  :global(html.potato) .mode-tab:hover:not(:disabled) {
+    height: 28px;
+    padding: 0 12px;
+    border: 1px solid var(--xp-button-edge);
+    border-radius: 3px;
+    background: var(--xp-button);
+    color: #000000;
+    font-weight: 400;
+  }
+
+  :global(html.potato) .mode-tab:hover:not(:disabled) {
+    box-shadow: var(--xp-hover) !important;
+  }
+
+  :global(html.potato) .mode-tab.active,
+  :global(html.potato) .mode-tab.active:hover:not(:disabled) {
+    border-color: var(--xp-button-edge);
+    background: var(--xp-select);
+    color: #ffffff;
+    font-weight: 700;
+    box-shadow: none !important;
   }
 </style>

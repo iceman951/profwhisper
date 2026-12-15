@@ -6,7 +6,7 @@
 import { detectBackend, type Backend } from '$shared/device'
 import { deleteOnnxCache, isOnnxCached, loadCtc, loadRnnt } from './engines/onnx-web'
 import { deletePaxaCache, isPaxaCached, loadPaxa } from './engines/paxa'
-import type { Engine } from './engines/types'
+import type { Engine, LiveStream } from './engines/types'
 import { deleteWhisperCache, isWhisperCached, loadWhisper } from './engines/whisper'
 import { levelsPerSecond, SAMPLE_RATE } from './audio'
 import { LongAudio, quietCut } from './long-audio'
@@ -25,8 +25,14 @@ const FILE_BLOCK_S = 300
 
 let backendPromise: Promise<Backend> | null = null
 let current: { modelId: string; engine: Engine } | null = null
+let live: LiveStream | null = null
 
 const post = (msg: WorkerResponse) => self.postMessage(msg)
+
+function closeLive() {
+  live?.close()
+  live = null
+}
 
 function getBackend(): Promise<Backend> {
   backendPromise ??= detectBackend().then((backend) => {
@@ -54,7 +60,8 @@ async function checkCache(modelIds: string[]) {
 }
 
 async function load(modelId: string) {
-  if (current?.modelId === modelId) return post({ type: 'ready', modelId })
+  closeLive()
+  if (current?.modelId === modelId) return post({ type: 'ready', modelId, device: current.engine.device })
   const model = findModel(modelId)
   if (!model) throw new Error(`ไม่รู้จักโมเดล ${modelId}`)
 
@@ -73,10 +80,11 @@ async function load(modelId: string) {
           : await loadRnnt(model, backend, onDownload)
 
   current = { modelId, engine }
-  post({ type: 'ready', modelId })
+  post({ type: 'ready', modelId, device: engine.device })
 }
 
 async function deleteCache(modelId: string) {
+  closeLive()
   const model = findModel(modelId)
   if (!model) return
   const backend = await getBackend()
@@ -206,7 +214,35 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       await transcribeSections(memorySource(msg.audio), msg.startAt, msg.language, msg.boost, msg.stop)
     else if (msg.type === 'transcribe-file')
       await transcribeSections(await fileSource(msg.file), msg.startAt, msg.language, msg.boost, msg.stop)
+    else if (msg.type === 'live-start') {
+      if (!current) throw new Error('ยังไม่ได้โหลดโมเดล')
+      if (!current.engine.createStream) throw new Error('โมเดลนี้ไม่รองรับการถอดเสียงสด')
+      closeLive()
+      live = current.engine.createStream(
+        (u) => post({ type: 'live-update', ...u }),
+        msg.boost,
+        (err) => {
+          closeLive()
+          console.error(err)
+          post({ type: 'error', message: err instanceof Error ? err.message : String(err) })
+        },
+      )
+    } else if (msg.type === 'live-chunk') {
+      live?.feed(msg.samples)
+    } else if (msg.type === 'live-stop') {
+      if (!live) {
+        post({ type: 'live-done', text: '', segments: [], device: current?.engine.device })
+      } else {
+        const active = live
+        live = null
+        const final = await active.finish()
+        post({ type: 'live-done', text: final.text, segments: final.segments, device: final.device })
+      }
+    } else if (msg.type === 'live-cancel') {
+      closeLive()
+    }
   } catch (err) {
+    closeLive()
     console.error(err)
     post({ type: 'error', message: err instanceof Error ? err.message : String(err) })
   }

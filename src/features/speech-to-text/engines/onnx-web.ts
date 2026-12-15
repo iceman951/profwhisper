@@ -7,8 +7,9 @@ import * as ort from 'onnxruntime-web/webgpu'
 import type { Backend } from '$shared/device'
 import { onnxFiles, type CtcModel, type OnnxModel, type RnntModel } from '../models'
 import { transcribe as transcribeCtc, transcribeWindow, type CtcSegment, type CtcVocab, type SessionLike } from './ctc'
-import { transcribe as transcribeRnnt, type RnntVocab } from './rnnt'
-import type { DownloadProgress, Engine } from './types'
+import { createWindowedStream } from './live-window'
+import { buildBoostTrie, decodeWindow, toSegments, transcribe as transcribeRnnt, type RnntVocab } from './rnnt'
+import type { DownloadProgress, Engine, LiveStreamUpdate } from './types'
 
 const CACHE = 'profwhisper-models'
 
@@ -77,8 +78,14 @@ type Transcribe = (
   boost?: string[],
 ) => Promise<CtcSegment[]>
 
-function engine(run: Transcribe, sessions: ort.InferenceSession[]): Engine {
+function engine(
+  device: Backend,
+  run: Transcribe,
+  sessions: ort.InferenceSession[],
+  createStream?: Engine['createStream'],
+): Engine {
   return {
+    device,
     async transcribe(audio, _language, onProgress, boost) {
       const segs = await run(
         audio,
@@ -87,6 +94,7 @@ function engine(run: Transcribe, sessions: ort.InferenceSession[]): Engine {
       )
       return { text: segs.map((s) => s.text).join(' '), segments: segs }
     },
+    ...(createStream ? { createStream } : {}),
     dispose: async () => {
       await Promise.all(sessions.map((s) => s.release()))
     },
@@ -101,26 +109,47 @@ export async function loadCtc(model: CtcModel, backend: Backend, onDownload: Dow
   ensureWasmPaths()
   const [vocabBytes, graph] = await fetchAll(onnxFiles(model).map((p) => hubUrl(model, p)), onDownload)
   const vocab = parse<CtcVocab>(vocabBytes)
-  const session = await ctcSession(graph, vocab, backend)
-  return engine((audio, cb) => transcribeCtc(ort, asSession(session), vocab, audio, cb), [session])
+  const { session, device } = await ctcSession(graph, vocab, backend)
+  const s = asSession(session)
+  return engine(
+    device,
+    (audio, cb) => transcribeCtc(ort, s, vocab, audio, cb),
+    [session],
+    (onUpdate: (update: LiveStreamUpdate) => void, _boost?: string[], onError?: (err: unknown) => void) =>
+      createWindowedStream({
+        decode: (samples, offset) => transcribeWindow(ort, s, vocab, samples, offset),
+        device,
+        draftIntervalMs: device === 'webgpu' ? 700 : 1200,
+        onUpdate,
+        onError,
+      }),
+  )
 }
 
 /**
  * VISAI's graph uses MultiHeadAttention with a key_padding_mask, which ONNX Runtime's WebGPU backend doesn't implement
  * yet. That only shows on the first run (loading works), so try one second of silence on WebGPU and fall back to WASM.
  */
-async function ctcSession(graph: Uint8Array, vocab: CtcVocab, backend: Backend): Promise<ort.InferenceSession> {
+async function ctcSession(
+  graph: Uint8Array,
+  vocab: CtcVocab,
+  backend: Backend,
+): Promise<{ session: ort.InferenceSession; device: Backend }> {
   if (backend === 'webgpu') {
-    const gpu = await ort.InferenceSession.create(graph, { executionProviders: providers(backend) })
     try {
-      await transcribeWindow(ort, asSession(gpu), vocab, new Float32Array(16_000), 0)
-      return gpu
+      const gpu = await ort.InferenceSession.create(graph, { executionProviders: providers(backend) })
+      try {
+        await transcribeWindow(ort, asSession(gpu), vocab, new Float32Array(16_000), 0)
+        return { session: gpu, device: 'webgpu' }
+      } catch (e) {
+        console.warn('This CTC model does not run on WebGPU; using WASM.', e)
+        await gpu.release()
+      }
     } catch (e) {
-      console.warn('This CTC model does not run on WebGPU; using WASM.', e)
-      await gpu.release()
+      console.warn('Failed to initialize CTC session on WebGPU; using WASM.', e)
     }
   }
-  return ort.InferenceSession.create(graph, { executionProviders: ['wasm'] })
+  return { session: await ort.InferenceSession.create(graph, { executionProviders: ['wasm'] }), device: 'wasm' }
 }
 
 export async function loadRnnt(model: RnntModel, backend: Backend, onDownload: DownloadProgress): Promise<Engine> {
@@ -129,11 +158,38 @@ export async function loadRnnt(model: RnntModel, backend: Backend, onDownload: D
   const vocab = parse<RnntVocab>(vocabBytes)
   // The encoder is the heavy part (GPU if we have one). Decoder + joiner run once per token on tiny inputs,
   // where a GPU round trip costs more than the math, so they stay on WASM.
-  const encoder = await ort.InferenceSession.create(enc, { executionProviders: providers(backend) })
+  let encoder: ort.InferenceSession
+  let device: Backend = 'wasm'
+  if (backend === 'webgpu') {
+    try {
+      encoder = await ort.InferenceSession.create(enc, { executionProviders: providers(backend) })
+      device = 'webgpu'
+    } catch (e) {
+      console.warn('Failed to initialize RNN-T encoder on WebGPU; falling back to WASM.', e)
+      encoder = await ort.InferenceSession.create(enc, { executionProviders: ['wasm'] })
+    }
+  } else {
+    encoder = await ort.InferenceSession.create(enc, { executionProviders: ['wasm'] })
+  }
   const decoder = await ort.InferenceSession.create(dec, { executionProviders: ['wasm'] })
   const joiner = await ort.InferenceSession.create(join, { executionProviders: ['wasm'] })
   const sessions = { encoder: asSession(encoder), decoder: asSession(decoder), joiner: asSession(joiner) }
-  return engine((audio, cb, boost) => transcribeRnnt(ort, sessions, vocab, audio, cb, boost), [encoder, decoder, joiner])
+  return engine(
+    device,
+    (audio, cb, boost) => transcribeRnnt(ort, sessions, vocab, audio, cb, boost),
+    [encoder, decoder, joiner],
+    (onUpdate: (update: LiveStreamUpdate) => void, boost?: string[], onError?: (err: unknown) => void) => {
+      const boostTrie = buildBoostTrie(boost, vocab)
+      return createWindowedStream({
+        decode: async (samples, offset) =>
+          toSegments(await decodeWindow(ort, sessions, vocab, samples, boostTrie), offset, vocab),
+        device,
+        draftIntervalMs: device === 'webgpu' ? 700 : 1800,
+        onUpdate,
+        onError,
+      })
+    },
+  )
 }
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)

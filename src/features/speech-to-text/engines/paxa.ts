@@ -7,7 +7,7 @@ import { Engine as PaxaEngine } from '@paxalabs/poopeyasr/engine'
 import { fetchModel, MODEL_URL } from '@paxalabs/poopeyasr/fetch'
 import type { Backend } from '$shared/device'
 import type { Segment } from '../protocol'
-import type { DownloadProgress, Engine } from './types'
+import type { DownloadProgress, Engine, LiveStream, LiveStreamUpdate } from './types'
 
 const CACHE = 'paxa-poopeyasr' // the package's Cache Storage name
 const WEIGHTS = `${MODEL_URL}model.int8.safetensors`
@@ -48,10 +48,28 @@ function toSegments(words: { start: number; end: number; text: string }[]): Segm
   return segs
 }
 
+function concatChunks(chunks: Float32Array[]): Float32Array {
+  if (chunks.length === 1) return chunks[0]
+  let total = 0
+  for (const c of chunks) total += c.length
+  const out = new Float32Array(total)
+  let offset = 0
+  for (const c of chunks) {
+    out.set(c, offset)
+    offset += c.length
+  }
+  return out
+}
+
 export async function loadPaxa(backend: Backend, onDownload: DownloadProgress): Promise<Engine> {
   const { config, file } = await fetchModel(MODEL_URL, onDownload)
   const engine = await PaxaEngine.create(config, file, backend === 'webgpu' ? undefined : 'cpu')
+  const currentDevice = (): Backend => (engine.device === 'webgpu' ? 'webgpu' : 'wasm')
+
   return {
+    get device() {
+      return currentDevice()
+    },
     async transcribe(audio, _language, onProgress, boost) {
       const opts: NonNullable<Parameters<typeof engine.transcribe>[1]> & { boost?: string[] } = {
         onProgress: (done, total) => onProgress('', done / total),
@@ -59,6 +77,82 @@ export async function loadPaxa(backend: Backend, onDownload: DownloadProgress): 
       if (boost?.length) opts.boost = boost
       const result = await engine.transcribe(audio, opts)
       return { text: result.text, segments: toSegments(result.words) }
+    },
+    createStream(
+      onUpdate: (update: LiveStreamUpdate) => void,
+      boost?: string[],
+      onError?: (err: unknown) => void,
+    ): LiveStream {
+      const stream = engine.stream(boost?.length ? { boost } : undefined)
+      const pending: Float32Array[] = []
+      let pumping: Promise<void> | null = null
+      let closed = false
+      let streamError: unknown = null
+      let lastText = ''
+
+      const pump = (): Promise<void> => {
+        if (pumping) return pumping
+        pumping = (async () => {
+          try {
+            while (!closed && pending.length > 0) {
+              const batch = concatChunks(pending.splice(0, pending.length))
+              const res = await stream.feed(batch)
+              if (closed) return
+              const nextText = res.text.trim()
+              if (nextText !== lastText) {
+                lastText = nextText
+                onUpdate({
+                  text: nextText,
+                  segments: toSegments(res.words),
+                  draft: '',
+                  device: currentDevice(),
+                })
+              }
+            }
+          } catch (err) {
+            streamError = err
+            closed = true
+            pending.length = 0
+            stream.close()
+            onError?.(err)
+          } finally {
+            pumping = null
+          }
+        })()
+        return pumping
+      }
+
+      return {
+        feed(samples: Float32Array) {
+          if (closed || samples.length === 0) return
+          pending.push(samples)
+          void pump()
+        },
+        async finish() {
+          if (pumping) await pumping
+          if (streamError) throw streamError
+          if (closed) {
+            return { text: lastText, segments: [], draft: '', device: currentDevice() }
+          }
+          if (pending.length > 0) {
+            await pump()
+            if (streamError) throw streamError
+          }
+          const final = await stream.finish()
+          closed = true
+          return {
+            text: final.text.trim(),
+            segments: toSegments(final.words),
+            draft: '',
+            device: currentDevice(),
+          }
+        },
+        close() {
+          closed = true
+          pending.length = 0
+          stream.close()
+        },
+      }
     },
     dispose: async () => engine.dispose(),
   }
