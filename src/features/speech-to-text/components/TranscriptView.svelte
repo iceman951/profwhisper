@@ -477,6 +477,12 @@
     border-top: 1px solid var(--border);
   }
 
+  .actions button {
+    height: var(--size-element-sm);
+    padding: 0 14px;
+    font-size: var(--font-size-sm);
+  }
+
   @media (max-width: 600px) {
     .actions button {
       flex: 1 1 100%;
@@ -555,5 +561,11 @@
   :global(html.potato) .switch input:focus-visible + .slider {
     outline: 1px dotted #000000;
     outline-offset: 2px;
+  }
+
+  :global(html.potato) .actions button {
+    height: var(--size-element-md);
+    padding: 0 12px;
+    font-size: inherit;
   }
 </style>

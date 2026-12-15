@@ -170,6 +170,7 @@
 <style>
   .page {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 24px;
   }
 
@@ -373,7 +374,7 @@
 
   .workspace {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 20px;
     width: 100%;
   }
@@ -390,6 +391,7 @@
     box-shadow: var(--shadow-card);
     padding: 24px 26px;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: 16px;
     min-width: 0;
@@ -413,7 +415,7 @@
 
   @media (max-width: 920px) {
     .workspace.split {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 

@@ -425,6 +425,8 @@
 
   .picker {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
     gap: 8px;
   }
 
@@ -451,6 +453,8 @@
   /* Inline combobox trigger bar */
   .model-bar {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
     border-radius: var(--radius-md);
     border: 1px solid var(--border-strong);
     background: var(--surface);
@@ -464,6 +468,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
+    flex-wrap: wrap;
     padding: 12px 14px;
   }
 

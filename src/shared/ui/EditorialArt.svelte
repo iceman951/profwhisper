@@ -58,7 +58,7 @@
   <!-- Mathematically plotted Cardioid Polar Pattern: r(θ) = 24 * (1 + cos θ) centered at (78, 66) -->
   <svg
     class="art art-voice {className}"
-    viewBox="0 0 156 132"
+    viewBox="-8 0 172 132"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
     aria-hidden="true"
@@ -110,7 +110,7 @@
   }
 
   .art-voice {
-    width: 132px;
+    width: 120px;
     height: auto;
     flex-shrink: 0;
   }

@@ -225,6 +225,8 @@
 <style>
   .mic-panel {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
     gap: 10px;
     padding: 14px 16px;
     border-radius: var(--radius-md);
@@ -322,6 +324,7 @@
     justify-content: space-between;
     gap: 10px 14px;
     flex-wrap: wrap;
+    min-width: 0;
     padding-top: 10px;
     border-top: 1px solid var(--border);
   }
@@ -337,13 +340,17 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    flex: 1 1 240px;
+    flex: 1 1 180px;
     min-width: 0;
+    max-width: 100%;
   }
 
   .mic-select {
     flex: 1 1 auto;
+    width: 100%;
+    max-width: 100%;
     min-width: 0;
+    overflow: hidden;
     height: var(--size-element-sm);
     padding: 0 34px 0 14px;
     background-position: right 11px center;
