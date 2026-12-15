@@ -2,11 +2,12 @@
   import { formatBytes, formatDuration } from '$shared/format'
   import EditorialArt from '$shared/ui/EditorialArt.svelte'
   import Icon from '$shared/ui/Icon.svelte'
-  import { probeDuration } from '../audio'
+  import { isVideoFile } from '../audio'
   import { BOOST_PRESETS, type BoostPreset } from '../boostPresets'
   import { LANGUAGES } from '../languages'
   import { DEFAULT_MODEL_ID, findModel, supportsBoost } from '../models'
   import { isLongFile, type SpeechToText } from '../stt.svelte'
+  import AudioPlayer from './AudioPlayer.svelte'
   import ModelPicker from './ModelPicker.svelte'
 
   let { stt }: { stt: SpeechToText } = $props()
@@ -57,6 +58,7 @@
 
   /** Length of the picked file in seconds (NaN until known / when the browser can't tell). */
   let duration = $state(NaN)
+  const video = $derived(file !== null && isVideoFile(file))
   const long = $derived(file !== null && isLongFile(duration, file.size))
   const model = $derived(stt.modelId ? findModel(stt.modelId) : undefined)
   // Whisper-family models decode token by token: fine for a lecture clip, very slow for hours of audio without a GPU.
@@ -68,9 +70,6 @@
     file = f
     stt.picked = f
     duration = NaN
-    void probeDuration(f).then((d) => {
-      if (file === f) duration = d
-    })
   }
 
   function onDrop(e: DragEvent) {
@@ -103,7 +102,7 @@
         <div class="file-meta">
           <strong class="file-name">{file.name}</strong>
           <span class="file-size">
-            {Number.isFinite(duration) ? `${formatBytes(file.size)} · ยาว ${formatDuration(duration)}` : formatBytes(file.size)}
+            {Number.isFinite(duration) ? `${formatBytes(file.size)} · ยาว ${formatDuration(duration)}` : formatBytes(file.size)}{video ? ' · วิดีโอ (เล่นเฉพาะเสียง)' : ''}
           </span>
         </div>
       </div>
@@ -112,6 +111,8 @@
         <span>เปลี่ยนไฟล์</span>
       </button>
     </div>
+
+    <AudioPlayer {file} onDuration={(d) => (duration = d)} />
 
     {#if long}
       <div class="file-foot">

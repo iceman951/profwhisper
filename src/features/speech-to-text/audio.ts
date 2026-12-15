@@ -26,6 +26,15 @@ function toMono(buffer: AudioBuffer): Float32Array {
   return out
 }
 
+const VIDEO_EXT = /\.(mp4|mov|m4v|mkv|avi|wmv|flv|mpeg|mpg|3gp|ogv|ts|m2ts)$/i
+
+/** True when the file is a video container (by MIME type, or extension when the OS leaves type empty). */
+export function isVideoFile(file: File): boolean {
+  if (file.type.startsWith('video/')) return true
+  if (file.type.startsWith('audio/')) return false
+  return VIDEO_EXT.test(file.name)
+}
+
 /**
  * Length of a recording in seconds, read from its header by the browser's media element (no decoding).
  * NaN when the browser can't tell (unknown format) and Infinity when the header has no length (some .webm recordings).
@@ -33,7 +42,7 @@ function toMono(buffer: AudioBuffer): Float32Array {
 export function probeDuration(file: File): Promise<number> {
   return new Promise((resolve) => {
     const url = URL.createObjectURL(file)
-    const media = document.createElement(file.type.startsWith('video/') ? 'video' : 'audio')
+    const media = document.createElement(isVideoFile(file) ? 'video' : 'audio')
     const done = (seconds: number) => {
       clearTimeout(timer)
       media.onloadedmetadata = media.onerror = null

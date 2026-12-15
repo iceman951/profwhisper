@@ -16,6 +16,9 @@
     | 'refresh'
     | 'stop'
     | 'play'
+    | 'pause'
+    | 'volume'
+    | 'volume-off'
     | 'chevron-down'
     | 'trash'
     | 'uninstall'
@@ -86,6 +89,16 @@
     <path d="M12 7v5l3.5 2" />
   {:else if name === 'play'}
     <path d="M8 5.5v13l10.5-6.5L8 5.5Z" />
+  {:else if name === 'pause'}
+    <rect x="6.5" y="5" width="3.5" height="14" rx="1" />
+    <rect x="14" y="5" width="3.5" height="14" rx="1" />
+  {:else if name === 'volume'}
+    <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+    <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+    <path d="M18.5 5.5a9 9 0 0 1 0 13" />
+  {:else if name === 'volume-off'}
+    <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+    <path d="m16 9.5 5 5m0-5-5 5" />
   {:else if name === 'stop'}
     <rect x="6" y="6" width="12" height="12" rx="2" />
   {:else if name === 'refresh'}
