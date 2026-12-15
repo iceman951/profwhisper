@@ -8,6 +8,81 @@ export interface MicSession {
   stop(): Promise<void>
 }
 
+export interface MicDevice {
+  id: string
+  label: string
+}
+
+export interface MicDeviceList {
+  devices: MicDevice[]
+  defaultLabel: string | null
+  needsPermission: boolean
+  supported: boolean
+}
+
+function cleanDefaultLabel(label: string): string {
+  return label.replace(/^(Default|Communications)\s*-\s*/i, '').trim()
+}
+
+/** List available audio input devices without prompting for permission. */
+export async function listMicrophones(): Promise<MicDeviceList> {
+  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.enumerateDevices) {
+    return { devices: [], defaultLabel: null, needsPermission: false, supported: false }
+  }
+  try {
+    const all = await navigator.mediaDevices.enumerateDevices()
+    const inputs = all.filter((d) => d.kind === 'audioinput')
+    const hasLabels = inputs.some((d) => Boolean(d.label))
+    if (!hasLabels) {
+      return { devices: [], defaultLabel: null, needsPermission: true, supported: true }
+    }
+
+    let defaultLabel: string | null = null
+    const seen = new Set<string>()
+    const devices: MicDevice[] = []
+
+    for (const d of inputs) {
+      if (d.deviceId === 'default') {
+        if (d.label) defaultLabel = cleanDefaultLabel(d.label)
+        continue
+      }
+      if (!d.deviceId || d.deviceId === 'communications' || seen.has(d.deviceId)) continue
+      seen.add(d.deviceId)
+      devices.push({
+        id: d.deviceId,
+        label: d.label || `ไมโครโฟน ${devices.length + 1}`,
+      })
+    }
+
+    return { devices, defaultLabel, needsPermission: false, supported: true }
+  } catch {
+    return { devices: [], defaultLabel: null, needsPermission: true, supported: true }
+  }
+}
+
+/** Briefly request mic permission so the browser exposes real microphone labels, then release immediately. */
+export async function requestMicrophoneList(): Promise<MicDeviceList> {
+  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+    throw new Error('เบราว์เซอร์นี้ไม่รองรับการรับเสียงจากไมโครโฟน')
+  }
+  let stream: MediaStream | null = null
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+  } catch (err) {
+    throw mapMicError(err)
+  } finally {
+    stream?.getTracks().forEach((t) => t.stop())
+  }
+  return listMicrophones()
+}
+
+/** Subscribe to microphone plug/unplug events. Returns an unsubscribe function. */
+export function onMicDevicesChange(cb: () => void): () => void {
+  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.addEventListener) return () => {}
+  navigator.mediaDevices.addEventListener('devicechange', cb)
+  return () => navigator.mediaDevices.removeEventListener('devicechange', cb)
+}
+
 /**
  * Self-contained resampler serialized into the AudioWorklet Blob.
  * Must stay dependency-free because it executes inside AudioWorkletGlobalScope.
@@ -111,6 +186,7 @@ function mapMicError(err: unknown): Error {
 }
 
 export async function startMicrophone(opts: {
+  deviceId?: string
   onSamples: (samples: Float32Array, rms: number) => void
   onEnded?: (message: string) => void
 }): Promise<MicSession> {
@@ -125,14 +201,29 @@ export async function startMicrophone(opts: {
   let node: AudioWorkletNode | null = null
   let stopped = false
 
+  const baseAudio: MediaTrackConstraints = {
+    echoCancellation: true,
+    noiseSuppression: true,
+    autoGainControl: true,
+  }
+
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-      },
-    })
+    if (opts.deviceId) {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: { ...baseAudio, deviceId: { exact: opts.deviceId } },
+        })
+      } catch (err) {
+        // Selected device was unplugged or unavailable: fall back cleanly to system default.
+        if (err instanceof DOMException && (err.name === 'OverconstrainedError' || err.name === 'NotFoundError')) {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: baseAudio })
+        } else {
+          throw err
+        }
+      }
+    } else {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: baseAudio })
+    }
 
     const blobUrl = URL.createObjectURL(new Blob([createResamplerSource()], { type: 'text/javascript' }))
     try {

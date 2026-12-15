@@ -18,6 +18,10 @@
   const covered = $derived(stt.stopped ? stt.doneSeconds : stt.duration)
   const speed = $derived(stt.resultMode !== 'voice' && stt.elapsedMs > 0 ? covered / (stt.elapsedMs / 1000) : 0)
   const isLive = $derived(stt.phase === 'listening' || stt.phase === 'finalizing')
+  const showFinished = $derived(
+    stt.phase === 'done' ||
+      (stt.resultMode === 'voice' && !isLive && (stt.text.trim().length > 0 || stt.segments.length > 0)),
+  )
   const deviceLabel = $derived(
     stt.activeDevice === 'webgpu' ? 'WebGPU' : stt.activeDevice === 'wasm' ? 'CPU (WASM)' : null,
   )
@@ -110,10 +114,14 @@
         {/if}
       </p>
     {:else}
-      <p class="live-placeholder">เริ่มพูดได้เลย ข้อความจะปรากฏที่นี่แบบเรียลไทม์…</p>
+      <p class="live-placeholder">
+        {stt.selectedModel.nativeStreaming
+          ? 'เริ่มพูดได้เลย ข้อความจะปรากฏที่นี่แบบเรียลไทม์…'
+          : 'เริ่มพูดได้เลย ข้อความร่างจะทยอยขึ้นระหว่างพูด และยืนยันเมื่อเว้นจังหวะ…'}
+      </p>
     {/if}
   </div>
-{:else if stt.phase === 'done'}
+{:else if showFinished}
   <div class="metrics" aria-label="สรุปผลการแปลง">
     {#if stt.resultMode !== 'voice' && stt.stopped}
       <span class="pill">
@@ -167,10 +175,18 @@
       <span>แสดงเวลา</span>
     </label>
 
-    <button type="button" data-size="sm" data-variant={copied ? 'success' : undefined} onclick={copy}>
-      <Icon name={copied ? 'check' : 'copy'} size={15} />
-      <span>{copied ? 'คัดลอกแล้ว' : 'คัดลอกข้อความ'}</span>
-    </button>
+    <div class="toolbar-actions">
+      {#if stt.resultMode === 'voice'}
+        <button type="button" data-size="sm" disabled={stt.busy} onclick={() => stt.clearResult()}>
+          <Icon name="trash" size={14} />
+          <span>ล้างข้อความ</span>
+        </button>
+      {/if}
+      <button type="button" data-size="sm" data-variant={copied ? 'success' : undefined} onclick={copy}>
+        <Icon name={copied ? 'check' : 'copy'} size={15} />
+        <span>{copied ? 'คัดลอกแล้ว' : 'คัดลอกข้อความ'}</span>
+      </button>
+    </div>
   </div>
 
   <div class="transcript">
@@ -308,6 +324,13 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .toolbar-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     flex-wrap: wrap;
   }
 

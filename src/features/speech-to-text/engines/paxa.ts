@@ -89,6 +89,7 @@ export async function loadPaxa(backend: Backend, onDownload: DownloadProgress): 
       let closed = false
       let streamError: unknown = null
       let lastText = ''
+      let lastSegments: Segment[] = []
 
       const pump = (): Promise<void> => {
         if (pumping) return pumping
@@ -101,9 +102,10 @@ export async function loadPaxa(backend: Backend, onDownload: DownloadProgress): 
               const nextText = res.text.trim()
               if (nextText !== lastText) {
                 lastText = nextText
+                lastSegments = toSegments(res.words)
                 onUpdate({
                   text: nextText,
-                  segments: toSegments(res.words),
+                  segments: lastSegments,
                   draft: '',
                   device: currentDevice(),
                 })
@@ -132,7 +134,7 @@ export async function loadPaxa(backend: Backend, onDownload: DownloadProgress): 
           if (pumping) await pumping
           if (streamError) throw streamError
           if (closed) {
-            return { text: lastText, segments: [], draft: '', device: currentDevice() }
+            return { text: lastText, segments: lastSegments, draft: '', device: currentDevice() }
           }
           if (pending.length > 0) {
             await pump()

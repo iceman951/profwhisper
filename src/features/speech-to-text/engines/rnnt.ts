@@ -133,12 +133,18 @@ export async function decodeWindow(
   vocab: RnntVocab,
   samples: Float32Array,
   boostTrie?: TrieNode | null,
+  padToSamples?: number,
 ): Promise<{ id: number; frame: number }[]> {
+  let input = samples
+  if (padToSamples && padToSamples > samples.length) {
+    input = new Float32Array(padToSamples)
+    input.set(samples, 0)
+  }
   const enc = await s.encoder.run({
-    audio: new ort.Tensor('float32', samples, [1, samples.length]),
+    audio: new ort.Tensor('float32', input, [1, input.length]),
     audio_lens: new ort.Tensor('int64', BigInt64Array.from([BigInt(samples.length)]), [1]),
   })
-  const frames = Number((enc.enc_lens.data as ArrayLike<number | bigint>)[0])
+  const frames = Math.min(Number((enc.enc_lens.data as ArrayLike<number | bigint>)[0]), enc.enc.dims[1])
   const encData = enc.enc.data as Float32Array
   const J = enc.enc.dims[2]
 

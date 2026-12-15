@@ -5,6 +5,7 @@
 // Same module transformers.js imports, so Vite bundles one copy of ONNX Runtime.
 import * as ort from 'onnxruntime-web/webgpu'
 import type { Backend } from '$shared/device'
+import { SAMPLE_RATE } from '../audio'
 import { onnxFiles, type CtcModel, type OnnxModel, type RnntModel } from '../models'
 import { transcribe as transcribeCtc, transcribeWindow, type CtcSegment, type CtcVocab, type SessionLike } from './ctc'
 import { createWindowedStream } from './live-window'
@@ -105,6 +106,21 @@ const providers = (backend: Backend) => (backend === 'webgpu' ? ['webgpu', 'wasm
 const asSession = (s: ort.InferenceSession) => s as unknown as SessionLike
 const parse = <T>(bytes: Uint8Array): T => JSON.parse(new TextDecoder().decode(bytes))
 
+/** Fixed audio tensor lengths for WebGPU live streaming so ORT reuses compiled pipelines/buffers. */
+const WEBGPU_LIVE_BUCKETS = [2, 4, 6, 8, 10].map((s) => s * SAMPLE_RATE)
+
+function webgpuBucketSamples(len: number): number {
+  for (const b of WEBGPU_LIVE_BUCKETS) if (len <= b) return b
+  const step = 2 * SAMPLE_RATE
+  return Math.ceil(len / step) * step
+}
+
+function makeProbeAudio(length = SAMPLE_RATE): Float32Array {
+  const out = new Float32Array(length)
+  for (let i = 0; i < out.length; i++) out[i] = Math.sin(i * 0.1) * 0.01
+  return out
+}
+
 export async function loadCtc(model: CtcModel, backend: Backend, onDownload: DownloadProgress): Promise<Engine> {
   ensureWasmPaths()
   const [vocabBytes, graph] = await fetchAll(onnxFiles(model).map((p) => hubUrl(model, p)), onDownload)
@@ -119,7 +135,7 @@ export async function loadCtc(model: CtcModel, backend: Backend, onDownload: Dow
       createWindowedStream({
         decode: (samples, offset) => transcribeWindow(ort, s, vocab, samples, offset),
         device,
-        draftIntervalMs: device === 'webgpu' ? 700 : 1200,
+        draftIntervalMs: device === 'webgpu' ? 500 : 1100,
         onUpdate,
         onError,
       }),
@@ -139,7 +155,7 @@ async function ctcSession(
     try {
       const gpu = await ort.InferenceSession.create(graph, { executionProviders: providers(backend) })
       try {
-        await transcribeWindow(ort, asSession(gpu), vocab, new Float32Array(16_000), 0)
+        await transcribeWindow(ort, asSession(gpu), vocab, makeProbeAudio(), 0)
         return { session: gpu, device: 'webgpu' }
       } catch (e) {
         console.warn('This CTC model does not run on WebGPU; using WASM.', e)
@@ -158,17 +174,43 @@ export async function loadRnnt(model: RnntModel, backend: Backend, onDownload: D
   const vocab = parse<RnntVocab>(vocabBytes)
   // The encoder is the heavy part (GPU if we have one). Decoder + joiner run once per token on tiny inputs,
   // where a GPU round trip costs more than the math, so they stay on WASM.
-  let encoder: ort.InferenceSession
+  let encoder: ort.InferenceSession | null = null
   let device: Backend = 'wasm'
   if (backend === 'webgpu') {
     try {
-      encoder = await ort.InferenceSession.create(enc, { executionProviders: providers(backend) })
-      device = 'webgpu'
+      const gpu = await ort.InferenceSession.create(enc, { executionProviders: providers(backend) })
+      try {
+        const probeLen = WEBGPU_LIVE_BUCKETS[0]
+        const probe = await gpu.run({
+          audio: new ort.Tensor('float32', makeProbeAudio(probeLen), [1, probeLen]),
+          audio_lens: new ort.Tensor('int64', BigInt64Array.from([BigInt(probeLen)]), [1]),
+        })
+        const frames = Number((probe.enc_lens?.data as ArrayLike<number | bigint> | undefined)?.[0] ?? 0)
+        const out = probe.enc?.data as Float32Array | undefined
+        if (!out || frames <= 0 || out.length === 0) {
+          throw new Error('WebGPU encoder probe produced empty output')
+        }
+        let maxVal = 0
+        for (let i = 0; i < out.length; i++) {
+          const v = out[i]
+          if (!Number.isFinite(v)) throw new Error('WebGPU encoder probe produced non-finite output')
+          const a = v < 0 ? -v : v
+          if (a > maxVal) maxVal = a
+        }
+        if (maxVal < 1e-6) {
+          throw new Error('WebGPU encoder probe produced all-zero output')
+        }
+        encoder = gpu
+        device = 'webgpu'
+      } catch (e) {
+        console.warn('RNN-T encoder failed WebGPU probe; falling back to WASM.', e)
+        await gpu.release().catch(() => {})
+      }
     } catch (e) {
       console.warn('Failed to initialize RNN-T encoder on WebGPU; falling back to WASM.', e)
-      encoder = await ort.InferenceSession.create(enc, { executionProviders: ['wasm'] })
     }
-  } else {
+  }
+  if (!encoder) {
     encoder = await ort.InferenceSession.create(enc, { executionProviders: ['wasm'] })
   }
   const decoder = await ort.InferenceSession.create(dec, { executionProviders: ['wasm'] })
@@ -181,10 +223,12 @@ export async function loadRnnt(model: RnntModel, backend: Backend, onDownload: D
     (onUpdate: (update: LiveStreamUpdate) => void, boost?: string[], onError?: (err: unknown) => void) => {
       const boostTrie = buildBoostTrie(boost, vocab)
       return createWindowedStream({
-        decode: async (samples, offset) =>
-          toSegments(await decodeWindow(ort, sessions, vocab, samples, boostTrie), offset, vocab),
+        decode: async (samples, offset) => {
+          const padTo = device === 'webgpu' ? webgpuBucketSamples(samples.length) : undefined
+          return toSegments(await decodeWindow(ort, sessions, vocab, samples, boostTrie, padTo), offset, vocab)
+        },
         device,
-        draftIntervalMs: device === 'webgpu' ? 700 : 1800,
+        draftIntervalMs: device === 'webgpu' ? 450 : 1600,
         onUpdate,
         onError,
       })

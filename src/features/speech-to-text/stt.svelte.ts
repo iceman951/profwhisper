@@ -5,7 +5,14 @@
 import type { Backend } from '$shared/device'
 import { potato } from '$shared/potato.svelte'
 import { decodeAudioFile, levelsPerSecond, probeDuration, SAMPLE_RATE } from './audio'
-import { startMicrophone, type MicSession } from './microphone'
+import {
+  listMicrophones,
+  requestMicrophoneList,
+  startMicrophone,
+  type MicDevice,
+  type MicDeviceList,
+  type MicSession,
+} from './microphone'
 import {
   ALL_MODEL_IDS,
   DEFAULT_MODEL_ID,
@@ -45,6 +52,24 @@ export type Phase =
 const STORAGE_KEYS: Record<Mode, string> = {
   file: 'profwhisper.model',
   voice: 'profwhisper.voiceModel',
+}
+const MIC_STORAGE_KEY = 'profwhisper.micDevice'
+
+function loadSavedMicId(): string {
+  try {
+    return localStorage.getItem(MIC_STORAGE_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+function saveMicId(deviceId: string) {
+  try {
+    if (deviceId) localStorage.setItem(MIC_STORAGE_KEY, deviceId)
+    else localStorage.removeItem(MIC_STORAGE_KEY)
+  } catch {
+    // Ignore storage errors.
+  }
 }
 
 function initialMode(): Mode {
@@ -131,6 +156,13 @@ export class SpeechToText {
   micLevel = $state(0)
   /** Live session elapsed time in ms. */
   liveElapsedMs = $state(0)
+  /** Available audio input devices and selected microphone deviceId ('' = system default). */
+  micDevices = $state<MicDevice[]>([])
+  micDefaultLabel = $state<string | null>(null)
+  micNeedsPermission = $state(false)
+  micSupported = $state(true)
+  micDeviceId = $state<string>(loadSavedMicId())
+  micLoadingDevices = $state(false)
 
   /** True while (or after) a long file is worked on section by section. */
   sectioned = $state(false)
@@ -187,6 +219,9 @@ export class SpeechToText {
   #mic: MicSession | null = null
   #liveStartedAt = 0
   #liveTimer: ReturnType<typeof setInterval> | null = null
+  #voiceBaseText = ''
+  #voiceBaseSegments: Segment[] = []
+  #voiceBaseDurationMs = 0
 
   constructor() {
     this.#worker = new Worker(new URL('./stt.worker.ts', import.meta.url), { type: 'module' })
@@ -226,7 +261,8 @@ export class SpeechToText {
     }
 
     if (this.loadedModelId === this.modelId) {
-      this.phase = this.resultMode === next && this.text ? 'done' : 'ready'
+      this.phase =
+        this.resultMode === next && (this.text.trim().length > 0 || this.segments.length > 0) ? 'done' : 'ready'
     } else if (this.cachedModelIds.includes(this.modelId)) {
       this.#loadModel(this.modelId)
     } else {
@@ -294,6 +330,9 @@ export class SpeechToText {
     this.#last = { language, boost }
     this.resultMode = 'file'
     if (startAt === 0) {
+      this.#voiceBaseText = ''
+      this.#voiceBaseSegments = []
+      this.#voiceBaseDurationMs = 0
       this.text = ''
       this.segments = []
       this.progress = 0
@@ -339,15 +378,22 @@ export class SpeechToText {
     this.stopping = true
   }
 
-  /** Start live microphone voice-to-text streaming using the currently loaded streaming model. */
+  /** Start live microphone voice-to-text streaming, appending to any existing voice transcript. */
   async startListening(boost: string[] = []) {
     if (this.busy || !this.modelReady || this.mode !== 'voice') return
     this.error = null
+    const continuing = this.resultMode === 'voice' && (this.text.trim().length > 0 || this.segments.length > 0)
+    const baseText = continuing ? this.text.trim() : ''
+    const baseSegments = continuing ? this.segments.slice() : []
+    const baseDurationMs = continuing ? Math.max(0, Math.round(this.duration * 1000)) : 0
+
     try {
       const mic = await startMicrophone({
+        deviceId: this.micDeviceId || undefined,
         onSamples: (samples, rms) => {
           if (this.phase !== 'listening') return
-          const level = Math.min(1, rms * 9)
+          const db = rms > 1e-5 ? 20 * Math.log10(rms) : -100
+          const level = Math.min(1, Math.max(0, (db + 58) / 52))
           this.micLevel = Math.max(level, this.micLevel * 0.6)
           this.#send({ type: 'live-chunk', samples }, [samples.buffer])
         },
@@ -357,21 +403,25 @@ export class SpeechToText {
         },
       })
       this.#mic = mic
+      void this.refreshMicrophones()
     } catch (err) {
       this.error = err instanceof Error ? err.message : String(err)
       this.phase = this.modelReady ? 'ready' : 'idle'
       return
     }
 
-    this.text = ''
-    this.segments = []
+    this.#voiceBaseText = baseText
+    this.#voiceBaseSegments = baseSegments
+    this.#voiceBaseDurationMs = baseDurationMs
+    this.text = baseText
+    this.segments = baseSegments
     this.previewText = ''
     this.stopped = false
     this.sectioned = false
     this.doneSeconds = 0
-    this.duration = 0
-    this.elapsedMs = 0
-    this.liveElapsedMs = 0
+    this.duration = baseDurationMs / 1000
+    this.elapsedMs = baseDurationMs
+    this.liveElapsedMs = baseDurationMs
     this.micLevel = 0
     this.resultMode = 'voice'
     this.phase = 'listening'
@@ -379,7 +429,7 @@ export class SpeechToText {
     this.#stopLiveTimer()
     this.#liveTimer = setInterval(() => {
       if (this.phase === 'listening') {
-        this.liveElapsedMs = performance.now() - this.#liveStartedAt
+        this.liveElapsedMs = this.#voiceBaseDurationMs + (performance.now() - this.#liveStartedAt)
         this.micLevel *= 0.85
       }
     }, 150)
@@ -394,14 +444,51 @@ export class SpeechToText {
     if (this.phase !== 'listening') return
     this.phase = 'finalizing'
     this.#stopLiveTimer()
-    this.liveElapsedMs = performance.now() - this.#liveStartedAt
+    this.liveElapsedMs = this.#voiceBaseDurationMs + (performance.now() - this.#liveStartedAt)
     this.micLevel = 0
     await this.#stopMicOnly()
     this.#send({ type: 'live-stop' })
   }
 
+  selectMicDevice(deviceId: string) {
+    if (this.busy) return
+    this.micDeviceId = deviceId
+    saveMicId(deviceId)
+  }
+
+  #applyMicList(list: MicDeviceList) {
+    this.micDevices = list.devices
+    this.micDefaultLabel = list.defaultLabel
+    this.micNeedsPermission = list.needsPermission
+    this.micSupported = list.supported
+    if (!list.needsPermission && this.micDeviceId && !list.devices.some((d) => d.id === this.micDeviceId)) {
+      this.micDeviceId = ''
+      saveMicId('')
+    }
+  }
+
+  async refreshMicrophones() {
+    this.#applyMicList(await listMicrophones())
+  }
+
+  async unlockMicrophones() {
+    if (this.busy || this.micLoadingDevices) return
+    this.micLoadingDevices = true
+    this.error = null
+    try {
+      this.#applyMicList(await requestMicrophoneList())
+    } catch (err) {
+      this.error = err instanceof Error ? err.message : String(err)
+    } finally {
+      this.micLoadingDevices = false
+    }
+  }
+
   clearResult() {
     if (this.busy) return
+    this.#voiceBaseText = ''
+    this.#voiceBaseSegments = []
+    this.#voiceBaseDurationMs = 0
     this.text = ''
     this.segments = []
     this.previewText = ''
@@ -530,8 +617,8 @@ export class SpeechToText {
         this.#release()
         break
       case 'live-update':
-        this.text = msg.text
-        this.segments = msg.segments
+        this.text = mergeVoiceText(this.#voiceBaseText, msg.text)
+        this.segments = [...this.#voiceBaseSegments, ...shiftSegments(msg.segments, this.#voiceBaseDurationMs / 1000)]
         this.previewText = msg.draft
         if (msg.device) this.activeDevice = msg.device
         break
@@ -539,8 +626,11 @@ export class SpeechToText {
         this.#stopLiveTimer()
         this.#release()
         this.micLevel = 0
-        this.text = msg.text
-        this.segments = msg.segments
+        this.text = mergeVoiceText(this.#voiceBaseText, msg.text)
+        this.segments = [...this.#voiceBaseSegments, ...shiftSegments(msg.segments, this.#voiceBaseDurationMs / 1000)]
+        this.#voiceBaseText = ''
+        this.#voiceBaseSegments = []
+        this.#voiceBaseDurationMs = 0
         this.previewText = ''
         this.duration = this.liveElapsedMs / 1000
         this.elapsedMs = this.liveElapsedMs
@@ -578,4 +668,21 @@ export class SpeechToText {
 /** Same file picked again (a new File object for the same bytes on disk). */
 function sameFile(a: File, b: File) {
   return a === b || (a.name === b.name && a.size === b.size && a.lastModified === b.lastModified)
+}
+
+function mergeVoiceText(base: string, next: string): string {
+  const a = base.trim()
+  const b = next.trim()
+  if (!a) return b
+  if (!b) return a
+  return `${a} ${b}`
+}
+
+function shiftSegments(segments: Segment[], offsetSec: number): Segment[] {
+  if (offsetSec <= 0) return segments
+  return segments.map((s) => ({
+    ...s,
+    start: s.start + offsetSec,
+    end: s.end !== null ? s.end + offsetSec : null,
+  }))
 }

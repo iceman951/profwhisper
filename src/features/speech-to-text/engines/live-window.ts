@@ -1,7 +1,8 @@
 /**
- * VAD-gated incremental streaming wrapper for stateless window models (FastConformer CTC & RNN-T).
- * Buffers active speech with a 300 ms pre-roll, periodically decodes a single-flight draft preview,
- * and commits finalized segments at speech pauses (~850 ms) or quiet cuts on long utterances.
+ * Model-driven rolling window wrapper for stateless FastConformer CTC & RNN-T models.
+ * Continuously buffers microphone audio without a hard RMS gate (so quiet condenser mics work),
+ * decodes single-flight drafts as audio arrives, and commits segments when the model's own
+ * timestamps or trailing energy drop show a pause, or when a long utterance reaches a quiet cut.
  */
 import type { Backend } from '$shared/device'
 import { SAMPLE_RATE } from '../audio'
@@ -9,19 +10,17 @@ import { quietCut } from '../long-audio'
 import type { Segment } from '../protocol'
 import type { LiveStream, LiveStreamUpdate } from './types'
 
-const PRE_ROLL_SAMPLES = Math.round(0.3 * SAMPLE_RATE)
-const MIN_SPEECH_SAMPLES = Math.round(0.35 * SAMPLE_RATE)
-const MIN_DRAFT_SAMPLES = Math.round(0.5 * SAMPLE_RATE)
-const PAUSE_COMMIT_SAMPLES = Math.round(0.85 * SAMPLE_RATE)
-const PAUSE_KEEP_TAIL_SAMPLES = Math.round(0.2 * SAMPLE_RATE)
-const MAX_UTTERANCE_SAMPLES = 16 * SAMPLE_RATE
-const CUT_FROM_SAMPLES = 12 * SAMPLE_RATE
-
-interface PendingCommit {
-  samples: Float32Array
-  offsetSeconds: number
-  reusableDraft: Segment[] | null
-}
+const PRE_ROLL_SAMPLES = Math.round(0.35 * SAMPLE_RATE)
+const MIN_DRAFT_SAMPLES = Math.round(0.6 * SAMPLE_RATE)
+const MIN_NEW_SAMPLES = Math.round(0.25 * SAMPLE_RATE)
+const TRAILING_PAUSE_S = 0.7
+const TAIL_SILENCE_SAMPLES = Math.round(0.7 * SAMPLE_RATE)
+const PAUSE_PAD_S = 0.2
+const EMPTY_TRIM_SAMPLES = Math.round(2.0 * SAMPLE_RATE)
+const EMPTY_KEEP_SAMPLES = Math.round(0.6 * SAMPLE_RATE)
+const MAX_WINDOW_SAMPLES = 10 * SAMPLE_RATE
+const CUT_FROM_SAMPLES = Math.round(6.5 * SAMPLE_RATE)
+const SILENCE_PEAK = 1e-4
 
 function concatSamples(a: Float32Array, b: Float32Array): Float32Array {
   if (a.length === 0) return b
@@ -40,11 +39,37 @@ function joinSegmentTexts(segments: Segment[]): string {
     .trim()
 }
 
-function rmsOf(samples: Float32Array): number {
-  if (samples.length === 0) return 0
+function maxAbs(samples: Float32Array): number {
+  let peak = 0
+  for (let i = 0; i < samples.length; i++) {
+    const v = samples[i]
+    if (v > peak) peak = v
+    else if (-v > peak) peak = -v
+  }
+  return peak
+}
+
+function rmsRange(samples: Float32Array, start: number, end: number): number {
+  const len = end - start
+  if (len <= 0) return 0
   let sum = 0
-  for (let i = 0; i < samples.length; i++) sum += samples[i] * samples[i]
-  return Math.sqrt(sum / samples.length)
+  for (let i = start; i < end; i++) sum += samples[i] * samples[i]
+  return Math.sqrt(sum / len)
+}
+
+function peakChunkRms(samples: Float32Array): number {
+  const step = Math.round(0.1 * SAMPLE_RATE)
+  let peak = 0
+  for (let i = 0; i < samples.length; i += step) {
+    const rms = rmsRange(samples, i, Math.min(i + step, samples.length))
+    if (rms > peak) peak = rms
+  }
+  return peak
+}
+
+function tailRms(samples: Float32Array, tailSamples: number): number {
+  const start = Math.max(0, samples.length - tailSamples)
+  return rmsRange(samples, start, samples.length)
 }
 
 export function createWindowedStream(opts: {
@@ -57,38 +82,23 @@ export function createWindowedStream(opts: {
   const { decode, device, draftIntervalMs, onUpdate, onError } = opts
 
   let closed = false
+  let windowBuf = new Float32Array(0)
+  let windowStartSample = 0
   let totalSamples = 0
-  let noiseFloor = 0.008
-
-  let preRoll = new Float32Array(0)
-  let inSpeech = false
-  let utterance = new Float32Array(0)
-  let utteranceStartSample = 0
-  let utteranceSpeechSamples = 0
-  let silenceSamples = 0
+  let lastDecodedTotal = 0
 
   let committedSegments: Segment[] = []
   let committedText = ''
 
   let lastDraftAt = 0
-  let lastDraftSpeechSamples = 0
+  let nextCooldownMs = 0
+  let lastDraftSnapLen = 0
   let lastDraftSegments: Segment[] | null = null
   let lastDraftText = ''
 
-  const pendingCommits: PendingCommit[] = []
   let activePump: Promise<void> | null = null
   let draftTimer: ReturnType<typeof setTimeout> | null = null
   let streamError: unknown = null
-
-  const resetUtterance = () => {
-    inSpeech = false
-    utterance = new Float32Array(0)
-    utteranceSpeechSamples = 0
-    silenceSamples = 0
-    lastDraftSpeechSamples = 0
-    lastDraftSegments = null
-    lastDraftText = ''
-  }
 
   const clearTimer = () => {
     if (draftTimer !== null) {
@@ -97,33 +107,57 @@ export function createWindowedStream(opts: {
     }
   }
 
+  const clearDraft = () => {
+    lastDraftSnapLen = 0
+    lastDraftSegments = null
+    lastDraftText = ''
+  }
+
   const schedulePump = (): Promise<void> => {
     if (activePump) return activePump
     clearTimer()
     activePump = (async () => {
       try {
         while (!closed) {
-          if (pendingCommits.length > 0) {
-            const item = pendingCommits.shift()!
-            const segs = item.reusableDraft ?? (await decode(item.samples, item.offsetSeconds))
-            if (closed) return
-            if (segs.length > 0) {
-              committedSegments.push(...segs)
-              committedText = joinSegmentTexts(committedSegments)
+          if (windowBuf.length >= MAX_WINDOW_SAMPLES) {
+            const cut = quietCut(windowBuf, Math.min(CUT_FROM_SAMPLES, windowBuf.length))
+            const slice = windowBuf.slice(0, cut)
+            const offset = windowStartSample / SAMPLE_RATE
+            windowBuf = windowBuf.slice(cut)
+            windowStartSample += cut
+            lastDecodedTotal = windowStartSample
+
+            const prevDraft = lastDraftText
+            clearDraft()
+
+            if (slice.length > 0 && maxAbs(slice) >= SILENCE_PEAK) {
+              const segs = await decode(slice, offset)
+              if (closed) return
+              if (segs.length > 0) {
+                committedSegments.push(...segs)
+                committedText = joinSegmentTexts(committedSegments)
+              }
+              onUpdate({
+                text: committedText,
+                segments: committedSegments.slice(),
+                draft: '',
+                device,
+              })
+            } else if (prevDraft) {
+              onUpdate({
+                text: committedText,
+                segments: committedSegments.slice(),
+                draft: '',
+                device,
+              })
             }
-            onUpdate({
-              text: committedText,
-              segments: committedSegments.slice(),
-              draft: inSpeech ? lastDraftText : '',
-              device,
-            })
             continue
           }
 
-          if (inSpeech && utterance.length >= MIN_DRAFT_SAMPLES && utteranceSpeechSamples > lastDraftSpeechSamples) {
+          if (windowBuf.length >= MIN_DRAFT_SAMPLES && totalSamples - lastDecodedTotal >= MIN_NEW_SAMPLES) {
             const elapsed = performance.now() - lastDraftAt
-            if (elapsed < draftIntervalMs) {
-              const wait = Math.max(20, Math.ceil(draftIntervalMs - elapsed))
+            if (elapsed < nextCooldownMs) {
+              const wait = Math.max(20, Math.ceil(nextCooldownMs - elapsed))
               draftTimer = setTimeout(() => {
                 draftTimer = null
                 void schedulePump()
@@ -131,24 +165,93 @@ export function createWindowedStream(opts: {
               break
             }
 
-            const snap = utterance.slice()
-            const offsetSeconds = utteranceStartSample / SAMPLE_RATE
-            const speechCount = utteranceSpeechSamples
-            lastDraftAt = performance.now()
+            const snap = windowBuf.slice()
+            const offset = windowStartSample / SAMPLE_RATE
+            const snapLen = snap.length
+            const snapTotal = totalSamples
+            lastDecodedTotal = snapTotal
 
-            const segs = await decode(snap, offsetSeconds)
+            if (maxAbs(snap) < SILENCE_PEAK) {
+              lastDraftAt = performance.now()
+              nextCooldownMs = draftIntervalMs
+              if (snapLen >= EMPTY_TRIM_SAMPLES) {
+                const trim = snapLen - EMPTY_KEEP_SAMPLES
+                windowBuf = windowBuf.slice(trim)
+                windowStartSample += trim
+                const prevDraft = lastDraftText
+                clearDraft()
+                if (prevDraft) {
+                  onUpdate({
+                    text: committedText,
+                    segments: committedSegments.slice(),
+                    draft: '',
+                    device,
+                  })
+                }
+              }
+              continue
+            }
+
+            const startedAt = performance.now()
+            const segs = await decode(snap, offset)
             if (closed) return
+            const decodeMs = performance.now() - startedAt
+            lastDraftAt = performance.now()
+            nextCooldownMs =
+              device === 'wasm'
+                ? Math.max(250, draftIntervalMs - decodeMs)
+                : Math.max(50, draftIntervalMs - decodeMs)
 
-            if (inSpeech && utteranceStartSample / SAMPLE_RATE === offsetSeconds) {
-              lastDraftSegments = segs
-              lastDraftSpeechSamples = speechCount
-              lastDraftText = joinSegmentTexts(segs)
+            const snapEndSec = offset + snapLen / SAMPLE_RATE
+            const lastSeg = segs[segs.length - 1]
+            const lastEnd = lastSeg ? (lastSeg.end ?? snapEndSec) : snapEndSec
+            const peak = peakChunkRms(snap)
+            const tail = tailRms(snap, TAIL_SILENCE_SAMPLES)
+            const quietTail = snapLen >= Math.round(1.4 * SAMPLE_RATE) && peak > 0.002 && tail < peak * 0.18
+
+            if (segs.length > 0 && (snapEndSec - lastEnd >= TRAILING_PAUSE_S || quietTail)) {
+              committedSegments.push(...segs)
+              committedText = joinSegmentTexts(committedSegments)
+              const trim = Math.min(
+                snapLen,
+                Math.max(Math.round((lastEnd + PAUSE_PAD_S - offset) * SAMPLE_RATE), snapLen - PRE_ROLL_SAMPLES),
+              )
+              windowBuf = windowBuf.slice(trim)
+              windowStartSample += trim
+              clearDraft()
               onUpdate({
                 text: committedText,
                 segments: committedSegments.slice(),
-                draft: lastDraftText,
+                draft: '',
                 device,
               })
+            } else if (segs.length === 0 && snapLen >= EMPTY_TRIM_SAMPLES) {
+              const trim = snapLen - EMPTY_KEEP_SAMPLES
+              windowBuf = windowBuf.slice(trim)
+              windowStartSample += trim
+              const prevDraft = lastDraftText
+              clearDraft()
+              if (prevDraft) {
+                onUpdate({
+                  text: committedText,
+                  segments: committedSegments.slice(),
+                  draft: '',
+                  device,
+                })
+              }
+            } else {
+              const nextDraft = joinSegmentTexts(segs)
+              lastDraftSegments = segs
+              lastDraftSnapLen = snapLen
+              if (nextDraft !== lastDraftText) {
+                lastDraftText = nextDraft
+                onUpdate({
+                  text: committedText,
+                  segments: committedSegments.slice(),
+                  draft: nextDraft,
+                  device,
+                })
+              }
             }
             continue
           }
@@ -170,73 +273,8 @@ export function createWindowedStream(opts: {
   return {
     feed(samples: Float32Array) {
       if (closed || samples.length === 0) return
-
-      const chunkStart = totalSamples
+      windowBuf = concatSamples(windowBuf, samples)
       totalSamples += samples.length
-      const rms = rmsOf(samples)
-      const isSpeech = rms > Math.max(0.012, noiseFloor * 2.6)
-
-      if (!inSpeech) {
-        if (!isSpeech) {
-          noiseFloor = Math.min(0.04, Math.max(0.004, noiseFloor * 0.92 + rms * 0.08))
-          const combined = concatSamples(preRoll, samples)
-          preRoll =
-            combined.length > PRE_ROLL_SAMPLES ? combined.slice(combined.length - PRE_ROLL_SAMPLES) : combined
-          return
-        }
-
-        inSpeech = true
-        utteranceStartSample = Math.max(0, chunkStart - preRoll.length)
-        utterance = concatSamples(preRoll, samples)
-        preRoll = new Float32Array(0)
-        utteranceSpeechSamples = samples.length
-        silenceSamples = 0
-        lastDraftSpeechSamples = 0
-        lastDraftSegments = null
-        lastDraftText = ''
-      } else {
-        utterance = concatSamples(utterance, samples)
-        if (isSpeech) {
-          silenceSamples = 0
-          utteranceSpeechSamples += samples.length
-        } else {
-          silenceSamples += samples.length
-          if (silenceSamples >= PAUSE_COMMIT_SAMPLES) {
-            const trim = Math.max(0, silenceSamples - PAUSE_KEEP_TAIL_SAMPLES)
-            const end = Math.max(0, utterance.length - trim)
-            if (utteranceSpeechSamples >= MIN_SPEECH_SAMPLES && end >= MIN_SPEECH_SAMPLES) {
-              pendingCommits.push({
-                samples: utterance.slice(0, end),
-                offsetSeconds: utteranceStartSample / SAMPLE_RATE,
-                reusableDraft: lastDraftSpeechSamples === utteranceSpeechSamples ? lastDraftSegments : null,
-              })
-            }
-            resetUtterance()
-            void schedulePump()
-            return
-          }
-        }
-
-        if (utterance.length >= MAX_UTTERANCE_SAMPLES) {
-          const cut = quietCut(utterance, Math.min(CUT_FROM_SAMPLES, utterance.length))
-          if (cut >= MIN_SPEECH_SAMPLES) {
-            pendingCommits.push({
-              samples: utterance.slice(0, cut),
-              offsetSeconds: utteranceStartSample / SAMPLE_RATE,
-              reusableDraft: null,
-            })
-          }
-          const tail = utterance.slice(cut)
-          utteranceStartSample += cut
-          utterance = tail
-          utteranceSpeechSamples = tail.length
-          silenceSamples = 0
-          lastDraftSpeechSamples = 0
-          lastDraftSegments = null
-          lastDraftText = ''
-        }
-      }
-
       void schedulePump()
     },
 
@@ -245,21 +283,20 @@ export function createWindowedStream(opts: {
       if (activePump) await activePump
       if (streamError) throw streamError
 
-      if (!closed && inSpeech && utterance.length >= Math.round(0.25 * SAMPLE_RATE)) {
-        pendingCommits.push({
-          samples: utterance.slice(),
-          offsetSeconds: utteranceStartSample / SAMPLE_RATE,
-          reusableDraft: lastDraftSpeechSamples === utteranceSpeechSamples ? lastDraftSegments : null,
-        })
-        resetUtterance()
+      if (!closed && windowBuf.length >= Math.round(0.25 * SAMPLE_RATE) && maxAbs(windowBuf) >= SILENCE_PEAK) {
+        const segs =
+          windowBuf.length === lastDraftSnapLen && lastDraftSegments !== null
+            ? lastDraftSegments
+            : await decode(windowBuf.slice(), windowStartSample / SAMPLE_RATE)
+        if (segs.length > 0) {
+          committedSegments.push(...segs)
+          committedText = joinSegmentTexts(committedSegments)
+        }
       }
 
-      await schedulePump()
-      if (streamError) throw streamError
-
       closed = true
-      preRoll = new Float32Array(0)
-      utterance = new Float32Array(0)
+      windowBuf = new Float32Array(0)
+      clearDraft()
 
       return {
         text: committedText,
@@ -272,10 +309,9 @@ export function createWindowedStream(opts: {
     close() {
       closed = true
       clearTimer()
-      pendingCommits.length = 0
-      preRoll = new Float32Array(0)
-      utterance = new Float32Array(0)
+      windowBuf = new Float32Array(0)
       committedSegments = []
+      clearDraft()
     },
   }
 }

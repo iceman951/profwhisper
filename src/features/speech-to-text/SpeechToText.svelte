@@ -11,9 +11,14 @@
   // Potato mode (top bar) offers fewer models: move off one it doesn't offer, once nothing is running.
   $effect(() => stt.keepOfferedModel())
 
+  const hasVoiceText = $derived(
+    stt.resultMode === 'voice' && (stt.text.trim().length > 0 || stt.segments.length > 0),
+  )
+
   const hasOutput = $derived(
     stt.resultMode === stt.mode &&
-      (stt.phase === 'decoding' ||
+      (hasVoiceText ||
+        stt.phase === 'decoding' ||
         stt.phase === 'transcribing' ||
         stt.phase === 'listening' ||
         stt.phase === 'finalizing' ||
@@ -92,7 +97,7 @@
           <span class="pill" data-variant="neutral">กำลังสรุป…</span>
         {:else if stt.phase === 'done' && stt.stopped}
           <span class="pill" data-variant="neutral">หยุดแล้ว</span>
-        {:else if stt.phase === 'done'}
+        {:else if stt.phase === 'done' || hasVoiceText}
           <span class="pill">
             <span class="dot" aria-hidden="true"></span>
             <span>เสร็จแล้ว</span>

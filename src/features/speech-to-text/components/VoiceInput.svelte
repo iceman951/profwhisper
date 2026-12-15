@@ -2,6 +2,7 @@
   import { formatDuration } from '$shared/format'
   import Icon from '$shared/ui/Icon.svelte'
   import { parseTerms } from '../boostPresets'
+  import { onMicDevicesChange } from '../microphone'
   import { HF_OWNER, supportsBoost } from '../models'
   import type { SpeechToText } from '../stt.svelte'
   import BoostInput from './BoostInput.svelte'
@@ -25,6 +26,19 @@
   const cpuWarnForHybrid = $derived(stt.backend === 'wasm' && selectedModel.runtimeHint === 'hybrid-gpu')
   const gpuInfoForCtc = $derived(stt.backend === 'webgpu' && selectedModel.runtimeHint === 'cpu-only')
   const meterPct = $derived(listening ? Math.max(4, Math.round(stt.micLevel * 100)) : 0)
+  const hasVoiceResult = $derived(
+    stt.resultMode === 'voice' && (stt.text.trim().length > 0 || stt.segments.length > 0),
+  )
+  const activeMicLabel = $derived(
+    stt.micDeviceId
+      ? (stt.micDevices.find((d) => d.id === stt.micDeviceId)?.label ?? 'ค่าเริ่มต้นของระบบ')
+      : (stt.micDefaultLabel ?? 'ค่าเริ่มต้นของระบบ'),
+  )
+
+  $effect(() => {
+    void stt.refreshMicrophones()
+    return onMicDevicesChange(() => void stt.refreshMicrophones())
+  })
 </script>
 
 <div class="mic-panel" class:active={listening || finalizing}>
@@ -32,7 +46,10 @@
     <div class="mic-active-head">
       <div class="mic-status">
         <span class="live-dot" class:pulsing={listening} aria-hidden="true"></span>
-        <strong>{listening ? 'กำลังฟัง…' : 'กำลังสรุปข้อความช่วงท้าย…'}</strong>
+        <div class="mic-status-text">
+          <strong>{listening ? 'กำลังฟัง…' : 'กำลังสรุปข้อความช่วงท้าย…'}</strong>
+          <span class="mic-active-device">{activeMicLabel}</span>
+        </div>
       </div>
       <div class="mic-badges">
         {#if activeDeviceLabel}
@@ -61,6 +78,52 @@
         </span>
       </div>
     </div>
+
+    {#if stt.micSupported}
+      <div class="mic-device-row">
+        <label class="mic-device-label" for="mic-device-select">อุปกรณ์ไมค์</label>
+        <div class="mic-device-controls">
+          <select
+            id="mic-device-select"
+            class="mic-select"
+            value={stt.micDeviceId}
+            disabled={stt.busy || stt.micLoadingDevices}
+            onchange={(e) => stt.selectMicDevice(e.currentTarget.value)}
+          >
+            <option value="">
+              {stt.micDefaultLabel ? `ค่าเริ่มต้น (${stt.micDefaultLabel})` : 'ค่าเริ่มต้นของระบบ'}
+            </option>
+            {#each stt.micDevices as dev (dev.id)}
+              <option value={dev.id}>{dev.label}</option>
+            {/each}
+          </select>
+
+          {#if stt.micNeedsPermission}
+            <button
+              type="button"
+              class="mic-unlock-btn"
+              data-size="sm"
+              disabled={stt.busy || stt.micLoadingDevices}
+              onclick={() => stt.unlockMicrophones()}
+            >
+              <span>{stt.micLoadingDevices ? 'กำลังโหลด…' : 'โหลดรายชื่อไมค์'}</span>
+            </button>
+          {:else}
+            <button
+              type="button"
+              class="mic-refresh-btn"
+              data-size="sm"
+              title="รีเฟรชรายชื่อไมโครโฟน"
+              aria-label="รีเฟรชรายชื่อไมโครโฟน"
+              disabled={stt.busy || stt.micLoadingDevices}
+              onclick={() => stt.refreshMicrophones()}
+            >
+              <Icon name="refresh" size={14} />
+            </button>
+          {/if}
+        </div>
+      </div>
+    {/if}
   {/if}
 </div>
 
@@ -152,7 +215,7 @@
       onclick={() => stt.startListening(canBoost ? boostTerms : [])}
     >
       <Icon name="mic" size={17} strokeWidth={2} />
-      <span>เริ่มพูด</span>
+      <span>{hasVoiceResult ? 'พูดต่อ' : 'เริ่มพูด'}</span>
     </button>
   {/if}
 </div>
@@ -226,6 +289,66 @@
     gap: 8px;
     font-size: 0.92rem;
     color: var(--text);
+    min-width: 0;
+  }
+
+  .mic-status-text {
+    display: grid;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .mic-active-device {
+    font-size: 0.78rem;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mic-device-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 14px;
+    flex-wrap: wrap;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+
+  .mic-device-label {
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--text-2);
+    white-space: nowrap;
+  }
+
+  .mic-device-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 240px;
+    min-width: 0;
+  }
+
+  .mic-select {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: var(--size-element-sm);
+    padding: 0 34px 0 14px;
+    background-position: right 11px center;
+    font-size: var(--font-size-sm);
+    text-overflow: ellipsis;
+  }
+
+  .mic-unlock-btn {
+    flex-shrink: 0;
+  }
+
+  .mic-refresh-btn {
+    width: var(--size-element-sm);
+    padding: 0;
+    flex-shrink: 0;
   }
 
   .live-dot {
@@ -383,6 +506,19 @@
     }
   }
 
+  @media (max-width: 600px) {
+    .mic-device-row {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+    }
+
+    .mic-device-controls {
+      flex: 0 0 auto;
+      width: 100%;
+    }
+  }
+
   /* Potato mode: flat white panel, XP meter chunks, yellow balloon warnings. */
   :global(html.potato) .mic-panel {
     background: #ffffff;
@@ -393,6 +529,18 @@
   :global(html.potato) .mic-badge {
     border-color: var(--border);
     background: var(--surface);
+  }
+
+  :global(html.potato) .mic-select {
+    height: var(--size-element-sm);
+    padding: 0 26px 0 8px;
+    border-radius: 0;
+  }
+
+  :global(html.potato) .mic-refresh-btn {
+    width: var(--size-element-sm);
+    height: var(--size-element-sm);
+    padding: 0;
   }
 
   :global(html.potato) .mic-meter {
