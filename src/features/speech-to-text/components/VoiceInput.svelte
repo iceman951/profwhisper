@@ -1,5 +1,6 @@
 <script lang="ts">
   import { formatDuration } from '$shared/format'
+  import EditorialArt from '$shared/ui/EditorialArt.svelte'
   import Icon from '$shared/ui/Icon.svelte'
   import { parseTerms } from '../boostPresets'
   import { onMicDevicesChange } from '../microphone'
@@ -7,6 +8,7 @@
   import type { SpeechToText } from '../stt.svelte'
   import BoostInput from './BoostInput.svelte'
   import ModelPicker from './ModelPicker.svelte'
+  import VoiceVisualizer from './VoiceVisualizer.svelte'
 
   let { stt }: { stt: SpeechToText } = $props()
 
@@ -25,7 +27,6 @@
   )
   const cpuWarnForHybrid = $derived(stt.backend === 'wasm' && selectedModel.runtimeHint === 'hybrid-gpu')
   const gpuInfoForCtc = $derived(stt.backend === 'webgpu' && selectedModel.runtimeHint === 'cpu-only')
-  const meterPct = $derived(listening ? Math.max(4, Math.round(stt.micLevel * 100)) : 0)
   const hasVoiceResult = $derived(
     stt.resultMode === 'voice' && (stt.text.trim().length > 0 || stt.segments.length > 0),
   )
@@ -59,24 +60,25 @@
       </div>
     </div>
 
-    <div class="mic-meter" aria-hidden="true">
-      <div class="mic-meter-fill" style:width="{meterPct}%"></div>
-    </div>
+    <VoiceVisualizer level={stt.micLevel} active={listening} {finalizing} />
   {:else}
     <div class="mic-idle">
-      <span class="mic-badge">
-        <Icon name="mic" size={20} strokeWidth={1.9} />
-      </span>
-      <div class="mic-copy">
-        <strong class="mic-title">พร้อมรับเสียงจากไมโครโฟน</strong>
-        <span class="mic-desc">
-          {#if selectedModel.nativeStreaming}
-            สตรีมสดแท้ (~640 ms) · ข้อความขึ้นต่อเนื่องระหว่างพูด
-          {:else}
-            ถอดเสียงสดแบบแบ่งช่วงอัตโนมัติ (หยุดพูดสักครู่เพื่อยืนยันข้อความ)
-          {/if}
+      <div class="mic-idle-main">
+        <span class="mic-badge">
+          <Icon name="mic" size={20} strokeWidth={1.9} />
         </span>
+        <div class="mic-copy">
+          <strong class="mic-title">พร้อมรับเสียงจากไมโครโฟน</strong>
+          <span class="mic-desc">
+            {#if selectedModel.nativeStreaming}
+              สตรีมสดแท้ (~640 ms) · ข้อความขึ้นต่อเนื่องระหว่างพูด
+            {:else}
+              ถอดเสียงสดแบบแบ่งช่วงอัตโนมัติ (หยุดพูดสักครู่เพื่อยืนยันข้อความ)
+            {/if}
+          </span>
+        </div>
       </div>
+      <EditorialArt variant="voice" class="mic-art" />
     </div>
 
     {#if stt.micSupported}
@@ -242,14 +244,22 @@
   .mic-idle {
     display: flex;
     align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .mic-idle-main {
+    display: flex;
+    align-items: center;
     gap: 12px;
+    min-width: 0;
   }
 
   .mic-badge {
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    background: var(--surface);
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: var(--art-paper);
     border: 1px solid var(--border);
     color: var(--text);
     display: inline-grid;
@@ -388,20 +398,6 @@
     color: var(--text-2);
   }
 
-  .mic-meter {
-    height: 6px;
-    border-radius: var(--radius-pill);
-    background: var(--border);
-    overflow: hidden;
-  }
-
-  .mic-meter-fill {
-    height: 100%;
-    border-radius: var(--radius-pill);
-    background: var(--accent);
-    transition: width 90ms linear;
-  }
-
   .notice {
     display: grid;
     gap: 10px;
@@ -507,6 +503,10 @@
   }
 
   @media (max-width: 600px) {
+    .mic-idle :global(.mic-art) {
+      display: none;
+    }
+
     .mic-device-row {
       flex-direction: column;
       align-items: stretch;
@@ -526,7 +526,14 @@
     border-radius: 0;
   }
 
+  :global(html.potato) .mic-idle :global(.mic-art) {
+    display: none;
+  }
+
   :global(html.potato) .mic-badge {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
     border-color: var(--border);
     background: var(--surface);
   }
@@ -541,19 +548,6 @@
     width: var(--size-element-sm);
     height: var(--size-element-sm);
     padding: 0;
-  }
-
-  :global(html.potato) .mic-meter {
-    height: 14px;
-    padding: 1px;
-    border: 1px solid #686868;
-    border-radius: 3px;
-    background: #ffffff;
-  }
-
-  :global(html.potato) .mic-meter-fill {
-    border-radius: 1px;
-    background: var(--xp-chunks);
   }
 
   :global(html.potato) .spinner {

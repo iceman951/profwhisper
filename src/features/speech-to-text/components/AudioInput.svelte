@@ -65,8 +65,8 @@
   >
     <div class="file-main">
       <div class="file-info">
-        <span class="file-icon">
-          <Icon name="file-audio" size={20} strokeWidth={1.8} />
+        <span class="file-icon" class:is-video={video}>
+          <Icon name={video ? 'volume' : 'file-audio'} size={20} strokeWidth={1.8} />
         </span>
         <div class="file-meta">
           <strong class="file-name">{file.name}</strong>
@@ -104,7 +104,10 @@
     ondrop={onDrop}
   >
     <EditorialArt variant="drop" />
-    <span class="drop-title">ลากไฟล์เสียงมาวาง หรือคลิกเพื่อเลือกไฟล์</span>
+    <span class="drop-copy">
+      <span class="drop-title">ลากไฟล์เสียงหรือวิดีโอมาวางที่นี่</span>
+      <span class="drop-sub">คลิกเพื่อเลือกไฟล์จากเครื่อง · ไฟล์วิดีโอเล่นและถอดเฉพาะเสียง</span>
+    </span>
     <span class="format-chips" aria-label="รองรับไฟล์เสียงและวิดีโอ">
       <span>MP3</span>
       <span>M4A</span>
@@ -202,34 +205,77 @@
 
 <style>
   .drop {
+    position: relative;
     width: 100%;
     height: auto;
     white-space: normal;
     display: grid;
-    gap: 10px;
+    gap: 14px;
     place-items: center;
-    padding: 28px 20px;
-    border: 1.5px dashed var(--border-strong);
+    padding: 32px 24px;
+    border: 1px dashed var(--border-strong);
     border-radius: var(--radius-md);
-    background: var(--surface-2);
+    background: var(--art-paper);
     color: var(--text);
     text-align: center;
     font-weight: 400;
     transition:
       border-color var(--duration-fast) var(--ease-standard),
-      background-color var(--duration-fast) var(--ease-standard);
+      background-color var(--duration-fast) var(--ease-standard),
+      box-shadow var(--duration-fast) var(--ease-standard);
+  }
+
+  .drop::before,
+  .drop::after {
+    content: '';
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    pointer-events: none;
+    border-color: var(--art-ink-soft);
+    opacity: 0.45;
+  }
+
+  .drop::before {
+    top: 10px;
+    left: 10px;
+    border-top: 1px solid;
+    border-left: 1px solid;
+  }
+
+  .drop::after {
+    right: 10px;
+    bottom: 10px;
+    border-right: 1px solid;
+    border-bottom: 1px solid;
   }
 
   .drop:hover:not(:disabled),
   .drop.dragging {
     border-color: var(--accent);
     background: var(--surface);
+    box-shadow: var(--shadow-xs);
+  }
+
+  .drop:hover:not(:disabled) :global(.art-drop) {
+    transform: translateY(-3px);
+  }
+
+  .drop-copy {
+    display: grid;
+    gap: 3px;
   }
 
   .drop-title {
-    font-size: 0.96rem;
+    font-family: var(--font-display);
+    font-size: 1.06rem;
     font-weight: 600;
     color: var(--text);
+  }
+
+  .drop-sub {
+    font-size: 0.8rem;
+    color: var(--muted);
   }
 
   .format-chips {
@@ -302,15 +348,21 @@
   }
 
   .file-icon {
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    background: var(--surface-2);
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: var(--art-paper);
     border: 1px solid var(--border);
     color: var(--text);
     display: inline-grid;
     place-items: center;
     flex-shrink: 0;
+  }
+
+  .file-icon.is-video {
+    background: var(--art-warm-soft);
+    border-color: color-mix(in srgb, var(--art-warm) 35%, var(--border));
+    color: var(--art-warm);
   }
 
   .file-meta {
@@ -445,6 +497,17 @@
     border-radius: 0;
   }
 
+  :global(html.potato) .drop,
+  :global(html.potato) .drop:hover:not(:disabled) {
+    padding: 20px 16px;
+    gap: 8px;
+  }
+
+  :global(html.potato) .drop::before,
+  :global(html.potato) .drop::after {
+    content: none;
+  }
+
   :global(html.potato) .drop.dragging,
   :global(html.potato) .file-card.dragging {
     outline: 2px dashed var(--xp-select);
@@ -457,7 +520,13 @@
   }
 
   :global(html.potato) .drop-title {
+    font-family: inherit;
+    font-size: 0.96rem;
     font-weight: 700;
+  }
+
+  :global(html.potato) .drop-sub {
+    display: none;
   }
 
   :global(html.potato) .format-chips span {
@@ -468,9 +537,14 @@
     letter-spacing: 0;
   }
 
-  :global(html.potato) .file-icon {
+  :global(html.potato) .file-icon,
+  :global(html.potato) .file-icon.is-video {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
     border-color: var(--border);
     background: var(--surface);
+    color: var(--text);
   }
 
   :global(html.potato) .file-foot {

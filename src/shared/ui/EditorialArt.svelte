@@ -1,140 +1,98 @@
 <script lang="ts">
   interface Props {
-    variant: 'hero' | 'drop'
+    variant: 'drop' | 'voice'
     class?: string
   }
 
   let { variant, class: className = '' }: Props = $props()
 </script>
 
-{#if variant === 'hero'}
-  <svg
-    class="art art-hero {className}"
-    viewBox="0 0 280 180"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-    aria-hidden="true"
-  >
-    <!-- Studio ambient arc -->
-    <path
-      d="M84 44 C108 26, 136 28, 154 44"
-      stroke="var(--border-strong)"
-      stroke-width="1.2"
-      stroke-linecap="round"
-      stroke-dasharray="3 4"
-    />
-
-    <!-- Minimalist condenser microphone on left -->
-    <g>
-      <!-- Mic capsule -->
-      <rect
-        x="42"
-        y="46"
-        width="32"
-        height="54"
-        rx="16"
-        fill="var(--surface)"
-        stroke="var(--text)"
-        stroke-width="2"
-      />
-      <!-- Capsule acoustic grille lines -->
-      <line x1="49" y1="62" x2="67" y2="62" stroke="var(--border-strong)" stroke-width="1.5" stroke-linecap="round" />
-      <line x1="49" y1="69" x2="67" y2="69" stroke="var(--border-strong)" stroke-width="1.5" stroke-linecap="round" />
-      <line x1="49" y1="76" x2="67" y2="76" stroke="var(--border-strong)" stroke-width="1.5" stroke-linecap="round" />
-
-      <!-- Studio emerald live indicator dot -->
-      <circle cx="58" cy="54" r="2.6" fill="var(--dot-green)" />
-
-      <!-- U-shaped mount & desk stand -->
-      <path
-        d="M33 82 V88 C33 102, 44 113, 58 113 C72 113, 83 102, 83 88 V82"
-        stroke="var(--text)"
-        stroke-width="2"
-        stroke-linecap="round"
-      />
-      <line x1="58" y1="113" x2="58" y2="132" stroke="var(--text)" stroke-width="2" stroke-linecap="round" />
-      <line x1="42" y1="132" x2="74" y2="132" stroke="var(--text)" stroke-width="2.2" stroke-linecap="round" />
-    </g>
-
-    <!-- Smooth waveform ribbons flowing from mic to transcript lines -->
-    <g>
-      <path
-        d="M94 86 C110 86, 114 64, 128 64 C142 64, 146 106, 160 106 C174 106, 178 78, 190 78"
-        stroke="var(--text)"
-        stroke-width="2"
-        stroke-linecap="round"
-      />
-      <path
-        d="M96 92 C112 92, 118 76, 132 76 C146 76, 150 96, 164 96 C176 96, 180 86, 190 86"
-        stroke="var(--muted)"
-        stroke-width="1.5"
-        stroke-linecap="round"
-      />
-      <path
-        d="M98 98 C114 98, 122 86, 136 86 C148 86, 154 90, 168 90"
-        stroke="var(--border-strong)"
-        stroke-width="1.25"
-        stroke-linecap="round"
-      />
-    </g>
-
-    <!-- Structured transcript bars on right -->
-    <g>
-      <rect x="200" y="54" width="54" height="68" rx="10" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.4" />
-      <rect x="210" y="67" width="34" height="5" rx="2.5" fill="var(--text)" />
-      <rect x="210" y="79" width="26" height="5" rx="2.5" fill="var(--text-2)" />
-      <rect x="210" y="91" width="30" height="5" rx="2.5" fill="var(--muted)" opacity="0.65" />
-      <rect x="210" y="103" width="18" height="5" rx="2.5" fill="var(--dot-green)" opacity="0.85" />
-    </g>
-  </svg>
-{:else}
+{#if variant === 'drop'}
+  <!-- Minimalist Braun/Nagra-inspired open-reel tape mechanism -->
   <svg
     class="art art-drop {className}"
-    viewBox="0 0 120 120"
+    viewBox="0 0 280 112"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
     aria-hidden="true"
   >
-    <!-- Soft elevated studio tray -->
-    <rect
-      x="14"
-      y="20"
-      width="92"
-      height="80"
-      rx="20"
-      fill="var(--surface)"
-      stroke="var(--border-strong)"
-      stroke-width="1.6"
-    />
-    <!-- Subtle inner slot -->
-    <rect
-      x="26"
-      y="72"
-      width="68"
-      height="14"
-      rx="7"
-      fill="var(--surface-2)"
-      stroke="var(--border)"
-      stroke-width="1.2"
-    />
-    <!-- Tiny green local-ready indicator -->
-    <circle cx="88" cy="34" r="3" fill="var(--dot-green)" />
-
-    <!-- Hovering audio disc + waveform ribbon -->
-    <circle
-      cx="60"
-      cy="51"
-      r="20"
-      fill="var(--surface-2)"
-      stroke="var(--text)"
-      stroke-width="1.8"
-    />
+    <!-- Continuous magnetic tape path -->
     <path
-      d="M46 51 C50 51, 51 43, 55 43 C59 43, 60 59, 64 59 C68 59, 69 51, 74 51"
-      stroke="var(--text)"
-      stroke-width="2"
+      d="M47 48 V86 C47 91, 51 95, 56 95 H224 C229 95, 233 91, 233 86 V48"
+      stroke="var(--art-ink)"
+      stroke-width="1.35"
       stroke-linecap="round"
     />
+
+    <!-- Left supply reel (fuller tape pack) -->
+    <circle cx="74" cy="48" r="34" fill="var(--surface)" stroke="var(--art-ink)" stroke-width="1.6" />
+    <circle cx="74" cy="48" r="27" fill="var(--surface-2)" stroke="var(--art-line)" stroke-width="1" />
+    <circle cx="74" cy="48" r="10" fill="var(--surface)" stroke="var(--art-ink)" stroke-width="1.4" />
+    <line x1="74" y1="38" x2="74" y2="21" stroke="var(--art-ink)" stroke-width="1.4" stroke-linecap="round" />
+    <line x1="82.7" y1="53" x2="97.4" y2="61.5" stroke="var(--art-ink)" stroke-width="1.4" stroke-linecap="round" />
+    <line x1="65.3" y1="53" x2="50.6" y2="61.5" stroke="var(--art-ink)" stroke-width="1.4" stroke-linecap="round" />
+    <circle cx="74" cy="48" r="3.2" fill="var(--art-warm)" />
+
+    <!-- Right take-up reel (lighter pack) -->
+    <circle cx="206" cy="48" r="34" fill="var(--surface)" stroke="var(--art-ink)" stroke-width="1.6" />
+    <circle cx="206" cy="48" r="20" fill="var(--surface-2)" stroke="var(--art-line)" stroke-width="1" />
+    <circle cx="206" cy="48" r="10" fill="var(--surface)" stroke="var(--art-ink)" stroke-width="1.4" />
+    <line x1="206" y1="38" x2="206" y2="21" stroke="var(--art-ink)" stroke-width="1.4" stroke-linecap="round" />
+    <line x1="214.7" y1="53" x2="229.4" y2="61.5" stroke="var(--art-ink)" stroke-width="1.4" stroke-linecap="round" />
+    <line x1="197.3" y1="53" x2="182.6" y2="61.5" stroke="var(--art-ink)" stroke-width="1.4" stroke-linecap="round" />
+    <circle cx="206" cy="48" r="3" fill="var(--art-ink)" />
+
+    <!-- Tension rollers & pinch capstan -->
+    <circle cx="52" cy="86" r="4.5" fill="var(--surface)" stroke="var(--art-ink)" stroke-width="1.4" />
+    <circle cx="96" cy="91" r="3.5" fill="var(--surface)" stroke="var(--art-ink)" stroke-width="1.3" />
+    <circle cx="184" cy="91" r="3.5" fill="var(--surface)" stroke="var(--art-ink)" stroke-width="1.3" />
+    <circle cx="228" cy="86" r="4.5" fill="var(--surface)" stroke="var(--art-ink)" stroke-width="1.4" />
+
+    <!-- Central magnetic head block -->
+    <rect x="125" y="79" width="30" height="16" rx="2" fill="var(--surface)" stroke="var(--art-ink)" stroke-width="1.4" />
+    <line x1="140" y1="82" x2="140" y2="95" stroke="var(--art-warm)" stroke-width="1.5" />
+    <circle cx="131" cy="85" r="1.2" fill="var(--art-ink-soft)" />
+    <circle cx="149" cy="85" r="1.2" fill="var(--art-ink-soft)" />
+  </svg>
+{:else}
+  <!-- Mathematically plotted Cardioid Polar Pattern: r(θ) = 24 * (1 + cos θ) centered at (78, 66) -->
+  <svg
+    class="art art-voice {className}"
+    viewBox="0 0 156 132"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    aria-hidden="true"
+  >
+    <!-- Concentric acoustic dB rings -->
+    <circle cx="78" cy="66" r="48" stroke="var(--art-line)" stroke-width="1" />
+    <circle cx="78" cy="66" r="36" stroke="var(--art-line)" stroke-width="0.9" stroke-dasharray="2 3" />
+    <circle cx="78" cy="66" r="24" stroke="var(--art-line)" stroke-width="0.9" />
+    <circle cx="78" cy="66" r="12" stroke="var(--art-line)" stroke-width="0.9" stroke-dasharray="2 3" />
+
+    <!-- Radial angular axes (0°, 45°, 90°, 135°, 180°, ...) -->
+    <line x1="78" y1="18" x2="78" y2="114" stroke="var(--art-line)" stroke-width="0.9" />
+    <line x1="30" y1="66" x2="126" y2="66" stroke="var(--art-line)" stroke-width="0.9" />
+    <line x1="44.1" y1="32.1" x2="111.9" y2="99.9" stroke="var(--art-line)" stroke-width="0.8" opacity="0.65" />
+    <line x1="111.9" y1="32.1" x2="44.1" y2="99.9" stroke="var(--art-line)" stroke-width="0.8" opacity="0.65" />
+
+    <!-- Exact Cardioid sensitivity curve -->
+    <path
+      d="M78 18 L90.2 20.4 L100.4 27.2 L107 37 L109.2 48 L107.2 58.2 L102 66 L95.2 70.6 L88.4 72 L83 71 L79.6 68.8 L78.2 66.8 L78 66 L77.8 66.8 L76.4 68.8 L73 71 L67.6 72 L60.8 70.6 L54 66 L48.8 58.2 L46.8 48 L49 37 L55.6 27.2 L65.8 20.4 Z"
+      fill="var(--art-warm-soft)"
+      stroke="var(--art-warm)"
+      stroke-width="1.65"
+      stroke-linejoin="round"
+    />
+
+    <!-- Capsule origin & on-axis 0° marker -->
+    <circle cx="78" cy="66" r="2.4" fill="var(--art-ink)" />
+    <circle cx="78" cy="18" r="2.5" fill="var(--dot-green)" />
+
+    <!-- Polar angle markings -->
+    <text x="78" y="11" text-anchor="middle" fill="var(--art-ink-soft)" font-size="8" font-family="ui-monospace, monospace">0°</text>
+    <text x="136" y="68.5" text-anchor="start" fill="var(--art-ink-soft)" font-size="8" font-family="ui-monospace, monospace">90°</text>
+    <text x="78" y="126" text-anchor="middle" fill="var(--art-ink-soft)" font-size="8" font-family="ui-monospace, monospace">180°</text>
+    <text x="20" y="68.5" text-anchor="end" fill="var(--art-ink-soft)" font-size="8" font-family="ui-monospace, monospace">270°</text>
   </svg>
 {/if}
 
@@ -145,13 +103,15 @@
     pointer-events: none;
   }
 
-  .art-hero {
-    width: 100%;
+  .art-drop {
+    width: min(268px, 100%);
     height: auto;
+    transition: transform var(--duration-medium) var(--ease-standard);
   }
 
-  .art-drop {
-    width: 80px;
-    height: 80px;
+  .art-voice {
+    width: 132px;
+    height: auto;
+    flex-shrink: 0;
   }
 </style>

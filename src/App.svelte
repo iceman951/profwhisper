@@ -14,7 +14,9 @@
   <header class="topbar">
     <nav class="topbar-inner" aria-label="หลัก">
       <a class="brand" href="/">
-        <Icon name="waveform" size={20} strokeWidth={2.2} />
+        <span class="brand-mark" aria-hidden="true">
+          <Icon name="waveform" size={17} strokeWidth={2.2} />
+        </span>
         <span class="brand-name">ProfWhisper</span>
         <span class="version" title="เวอร์ชัน {__APP_VERSION__}">v{__APP_VERSION__}</span>
       </a>
@@ -56,10 +58,19 @@
 
   <footer>
     <div class="footer-inner">
-      โมเดลทำงานในเบราว์เซอร์ทั้งหมด · โอเพนซอร์สบน
-      <a href={REPO_URL} target="_blank" rel="noopener noreferrer">GitHub</a>
-      · Powered by
-      <a href="https://huggingface.co/docs/transformers.js" target="_blank" rel="noopener noreferrer">transformers.js</a>
+      <span>ProfWhisper · Local Thai ASR Studio</span>
+      <span class="footer-sep" aria-hidden="true">·</span>
+      <span>ประมวลผลในเบราว์เซอร์ทั้งหมด</span>
+      <span class="footer-sep" aria-hidden="true">·</span>
+      <span>
+        โอเพนซอร์สบน
+        <a href={REPO_URL} target="_blank" rel="noopener noreferrer">GitHub</a>
+      </span>
+      <span class="footer-sep" aria-hidden="true">·</span>
+      <span>
+        Powered by
+        <a href="https://huggingface.co/docs/transformers.js" target="_blank" rel="noopener noreferrer">transformers.js</a>
+      </span>
     </div>
   </footer>
 </div>
@@ -77,16 +88,17 @@
     z-index: 20;
     height: 68px;
     background: color-mix(in srgb, var(--bg) 86%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
     /* Only the plain property: the build adds the -webkit- copy (writing both made it drop this one). */
     backdrop-filter: blur(10px);
   }
 
   .topbar-inner {
     width: 100%;
-    max-width: 780px;
+    max-width: 980px;
     height: 100%;
     margin: 0 auto;
-    padding: 0 20px;
+    padding: 0 24px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -96,9 +108,21 @@
   .brand {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     text-decoration: none;
     color: var(--text);
+  }
+
+  .brand-mark {
+    display: inline-grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: var(--accent);
+    color: var(--on-accent);
+    box-shadow: var(--shadow-xs);
+    flex-shrink: 0;
   }
 
   .brand-name {
@@ -159,22 +183,32 @@
   main {
     flex: 1;
     width: 100%;
-    max-width: 740px;
+    max-width: 980px;
     margin: 0 auto;
-    padding: 24px 20px 64px;
+    padding: 28px 24px 68px;
   }
 
   footer {
     border-top: 1px solid var(--border);
+    background: color-mix(in srgb, var(--bg) 70%, var(--surface));
   }
 
   .footer-inner {
-    max-width: 740px;
+    max-width: 980px;
     margin: 0 auto;
-    padding: 20px;
+    padding: 20px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 4px 8px;
     text-align: center;
     font-size: 0.8rem;
     color: var(--muted);
+  }
+
+  .footer-sep {
+    opacity: 0.5;
   }
 
   footer a {
@@ -193,11 +227,24 @@
   :global(html.potato) .topbar {
     height: 30px;
     overflow: hidden;
+    border-bottom: 0;
     background: linear-gradient(180deg, #3c86f0 0%, #2560d8 9%, #2156d2 50%, #235bd8 86%, #1940a6 100%);
   }
 
   :global(html.potato) .topbar-inner {
+    max-width: 740px;
+    padding: 0 20px;
     align-items: stretch;
+  }
+
+  :global(html.potato) main {
+    max-width: 740px;
+    padding: 24px 20px 64px;
+  }
+
+  :global(html.potato) .footer-inner {
+    max-width: 740px;
+    padding: 20px;
   }
 
   :global(html.potato) .brand,
@@ -221,6 +268,15 @@
     border-radius: 0 14px 14px 0;
     background: linear-gradient(180deg, #5cb557 0%, #3d9a39 12%, #368f33 50%, #2f882c 85%, #1f6c1d 100%);
     color: #ffffff;
+  }
+
+  :global(html.potato) .brand-mark {
+    width: auto;
+    height: auto;
+    border-radius: 0;
+    background: transparent;
+    color: #ffffff;
+    box-shadow: none;
   }
 
   :global(html.potato) .brand :global(svg) {
@@ -286,6 +342,7 @@
 
   :global(html.potato) footer {
     border-top: 0;
+    background: transparent;
   }
 
   /* Where the floating potato reaches the centred column, leave room under the footer so it can scroll clear of it. */

@@ -392,27 +392,29 @@
   }
 
   .transcript {
-    max-height: 420px;
+    max-height: 440px;
     overflow: auto;
-    padding: 16px 18px;
+    padding: 18px 20px;
     border-radius: var(--radius-md);
-    background: var(--surface-2);
+    background: var(--art-paper);
     border: 1px solid var(--border);
-    line-height: 1.75;
-    font-size: 0.95rem;
+    box-shadow: var(--rim);
+    line-height: 1.85;
+    font-size: 0.96rem;
     color: var(--text);
   }
 
   .live-transcript {
-    max-height: 360px;
-    min-height: 120px;
+    max-height: 380px;
+    min-height: 140px;
     overflow: auto;
-    padding: 16px 18px;
+    padding: 18px 20px;
     border-radius: var(--radius-md);
-    background: var(--surface-2);
+    background: var(--art-paper);
     border: 1px solid var(--border);
-    line-height: 1.75;
-    font-size: 0.98rem;
+    box-shadow: var(--rim);
+    line-height: 1.85;
+    font-size: 0.99rem;
     color: var(--text);
   }
 

@@ -5,23 +5,33 @@
  *   <span class="pill" data-variant="neutral | success">
  */
 :root {
-  /* Color (design.md §6 starter tokens) */
-  --bg: #f7f7f9;
+  /* Color (Archival Acoustic Paper · Light) */
+  --bg: #f4f2ec;
   --surface: #ffffff;
-  --surface-2: #f7f7f8;
-  --surface-3: #f0f0f2;
-  --border: #e6e7eb;
-  --border-strong: #d1d5db;
+  --surface-2: #efece3;
+  --surface-3: #e5e1d6;
+  --border: #e2dfd5;
+  --border-strong: #cbc5b7;
 
-  --text: #18181b;
-  --text-2: #3f3f46;
-  --muted: #71717a;
-  --text-disabled: #a3a3a3;
+  --text: #161614;
+  --text-2: #44423c;
+  --muted: #76736a;
+  --text-disabled: #a8a49b;
 
-  --accent: #18181b;
-  --accent-hover: #27272a;
-  --accent-soft: #f4f4f5;
-  --on-accent: #ffffff;
+  --accent: #161614;
+  --accent-hover: #2d2c28;
+  --accent-soft: #efede6;
+  --on-accent: #faf9f5;
+
+  /* Editorial illustration & print plate palette */
+  --font-display: 'Noto Serif Thai', 'IBM Plex Sans Thai', Georgia, serif;
+  --art-paper: #faf8f2;
+  --art-paper-2: #efece3;
+  --art-ink: #1b1a17;
+  --art-ink-soft: #6e6a61;
+  --art-line: #d7d2c6;
+  --art-warm: #a84e2c;
+  --art-warm-soft: rgba(168, 78, 44, 0.12);
 
   --dot-green: #22c55e;
   --success: #15803d;
@@ -36,9 +46,9 @@
 
   /* Elevation. --rim is a 1px inner highlight, only visible in dark mode. */
   --rim: 0 0 #0000;
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
-  --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.03);
-  --shadow-hover: 0 6px 20px rgba(0, 0, 0, 0.06), 0 2px 4px rgba(0, 0, 0, 0.03);
+  --shadow-xs: 0 1px 2px rgba(22, 22, 20, 0.05);
+  --shadow-card: 0 4px 18px rgba(22, 22, 20, 0.045), 0 1px 2px rgba(22, 22, 20, 0.04);
+  --shadow-hover: 0 10px 28px rgba(22, 22, 20, 0.08), 0 2px 6px rgba(22, 22, 20, 0.04);
 
   /* Radius */
   --radius-inner: 6px;
@@ -98,22 +108,30 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #09090b;
-    --surface: #131316;
-    --surface-2: #1a1a1f;
-    --surface-3: #24242b;
+    --bg: #0e0e10;
+    --surface: #141417;
+    --surface-2: #1b1b20;
+    --surface-3: #25252c;
     --border: #27272e;
-    --border-strong: #3a3a44;
+    --border-strong: #3b3b45;
 
-    --text: #fafafa;
-    --text-2: #d4d4d8;
-    --muted: #a1a1aa;
+    --text: #f5f4ef;
+    --text-2: #d2d0c8;
+    --muted: #9a9890;
     --text-disabled: #525252;
 
-    --accent: #fafafa;
-    --accent-hover: #e4e4e7;
-    --accent-soft: #1d1d22;
-    --on-accent: #111114;
+    --accent: #f5f4ef;
+    --accent-hover: #e2e0d7;
+    --accent-soft: #1f1f25;
+    --on-accent: #111113;
+
+    --art-paper: #141418;
+    --art-paper-2: #1b1b21;
+    --art-ink: #f1efe8;
+    --art-ink-soft: #9d9b92;
+    --art-line: #33333e;
+    --art-warm: #d9845e;
+    --art-warm-soft: rgba(217, 132, 94, 0.14);
 
     --dot-green: #4ade80;
     --success: #4ade80;
@@ -148,6 +166,7 @@ html {
 body {
   margin: 0;
   min-height: 100vh;
+  background-color: var(--bg);
 }
 
 button,
@@ -438,6 +457,7 @@ html.potato {
   --xp-default: inset 0 2px #cee7ff, inset 0 -2px #89ade4, inset 2px 0 #a9c4ef, inset -2px 0 #a9c4ef;
   --xp-chunks: repeating-linear-gradient(90deg, transparent 0 8px, #ffffff 8px 10px),
     linear-gradient(180deg, #d9f7d6 0%, #6ddb69 28%, #29bd26 55%, #22b11f 72%, #8fe48c 100%);
+  --font-display: 'Trebuchet MS', Tahoma, 'Noto Sans Thai', sans-serif;
 
   color-scheme: light;
   /* System fonts only (Tahoma has Thai), so the web font is never downloaded. */
@@ -447,6 +467,10 @@ html.potato {
   -webkit-font-smoothing: auto;
   text-rendering: optimizeSpeed;
   scrollbar-color: #a9c0ee #f3f2ec;
+}
+
+html.potato body {
+  background-image: none;
 }
 
 html.potato *:not([data-potato-evo]):not([data-potato-evo] *),

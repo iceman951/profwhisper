@@ -4,24 +4,28 @@
 
   interface CreatorGroup {
     name: string
-    models: { id: string; name: string; url: string; license: string }[]
+    models: { key: string; name: string; url: string; license: string }[]
+    licenses: string[]
   }
 
-  // Group models by creator across both catalogs (deduplicated by model id).
+  // Group all file & voice models by creator, deduplicating only identical id+name pairs.
   const creators: CreatorGroup[] = (() => {
     const map = new Map<string, CreatorGroup>()
-    const seenIds = new Set<string>()
+    const seenKeys = new Set<string>()
     for (const m of [...STT_MODELS, ...VOICE_MODELS]) {
-      if (seenIds.has(m.id)) continue
-      seenIds.add(m.id)
-      const entry = { id: m.id, name: m.name, url: m.credit.url, license: m.credit.license }
+      const key = `${m.id}:${m.name}`
+      if (seenKeys.has(key)) continue
+      seenKeys.add(key)
+      const entry = { key, name: m.name, url: m.credit.url, license: m.credit.license }
       const existing = map.get(m.credit.name)
       if (existing) {
         existing.models.push(entry)
+        if (!existing.licenses.includes(m.credit.license)) existing.licenses.push(m.credit.license)
       } else {
         map.set(m.credit.name, {
           name: m.credit.name,
           models: [entry],
+          licenses: [m.credit.license],
         })
       }
     }
@@ -49,7 +53,7 @@
       <div class="credit-row">
         <dt class="creator-name">{creator.name}</dt>
         <dd class="creator-models">
-          {#each creator.models as model, i (model.id)}
+          {#each creator.models as model, i (model.key)}
             {#if i > 0}<span class="sep" aria-hidden="true">·</span>{/if}
             <a
               href={model.url}
@@ -59,6 +63,7 @@
             >{model.name}</a>
           {/each}
         </dd>
+        <dd class="creator-licenses">{creator.licenses.join(' · ')}</dd>
       </div>
     {/each}
   </dl>
@@ -67,7 +72,7 @@
 <style>
   .credits {
     margin-top: 8px;
-    padding: 14px 4px 0;
+    padding: 14px 0 0;
     border-top: 1px solid var(--border);
     display: grid;
     gap: 10px;
@@ -111,10 +116,10 @@
 
   .credit-row {
     display: grid;
-    grid-template-columns: minmax(180px, 230px) 1fr;
+    grid-template-columns: minmax(180px, 220px) 1fr auto;
     align-items: baseline;
     gap: 4px 16px;
-    padding: 5px 0;
+    padding: 6px 0;
     border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
   }
 
@@ -155,11 +160,28 @@
     text-underline-offset: 2px;
   }
 
-  @media (max-width: 540px) {
+  .creator-licenses {
+    margin: 0;
+    font-size: 0.72rem;
+    color: var(--muted);
+    opacity: 0.85;
+    white-space: nowrap;
+    text-align: right;
+    line-height: 1.45;
+  }
+
+  @media (max-width: 640px) {
     .credit-row {
       grid-template-columns: 1fr;
       gap: 2px;
-      padding: 7px 0;
+      padding: 8px 0;
+    }
+
+    .creator-licenses {
+      text-align: left;
+      white-space: normal;
+      font-size: 0.72rem;
+      opacity: 0.78;
     }
   }
 
@@ -176,5 +198,11 @@
   :global(html.potato) .creator-models a {
     color: #0b4fc4;
     text-decoration: underline;
+  }
+
+  :global(html.potato) .creator-licenses {
+    opacity: 1;
+    color: var(--muted);
+    font-size: 11px;
   }
 </style>
